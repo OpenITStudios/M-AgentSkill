@@ -1,0 +1,34 @@
+{
+  "description": "Review and replace absolute path placeholders before trusting; opt-in per checkout only.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"/absolute/target/repo\"",
+            "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
+            "timeout": 15,
+            "additionalContextLimit": 24000,
+            "statusMessage": "Checking OITS repository context"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"/absolute/target/repo\"",
+            "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
+            "timeout": 15,
+            "statusMessage": "Checking OITS direct patch"
+          }
+        ]
+      }
+    ]
+  }
+}

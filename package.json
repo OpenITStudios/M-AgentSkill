@@ -6,7 +6,7 @@
   "description": "OpenITStudios portable agent governance foundation; no runtime dependency",
   "scripts": {
     "check": "node tools/standard.mjs validate",
-    "test": "node --test tests/standard.test.mjs tests/adoption.test.mjs tests/eval-corpus.test.mjs tests/commit-message.test.mjs tests/commit-snapshot.test.mjs",
+    "test": "node --test tests/standard.test.mjs tests/adoption.test.mjs tests/eval-corpus.test.mjs tests/commit-message.test.mjs tests/commit-snapshot.test.mjs tests/codex-guard.test.mjs",
     "commit:check": "node tools/commit-message-check.mjs",
     "snapshot:check": "node tools/commit-snapshot-check.mjs"
   }

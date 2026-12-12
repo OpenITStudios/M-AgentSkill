@@ -76,6 +76,8 @@ For an authorized upgrade, prepare one coherent portable change with the existin
 6. Behavioral evaluations and native product tests require real available hosts and explicit authorization. Do not interpret static success as agent PASS.
 
 ## Codex / OpenCode
+
+The optional Codex guard and hook template are central source candidates, not installed by the portable bundle. See the [Codex adapter](adapters/codex-cli.md) for explicit per-checkout setup, trust, limitations and matched host evaluation. Preserve existing local hook/config files; do not auto-enable or bypass trust.
 Both can consume root `AGENTS.md` and portable skills under `.agents/skills/`, but resolution, precedence, token limits, permissions and name shadowing differ. Record **effective loaded file paths, host version, active permissions, selected skill, resulting actions** in a conformance receipt. Verify duplicate IDs in any host-specific skill directories; identify unsupported behavior rather than assuming 1:1 model outputs.
 
 ## Rollback

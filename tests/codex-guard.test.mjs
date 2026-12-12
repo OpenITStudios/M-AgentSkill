@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { evaluateHook } from '../tools/codex-guard.mjs';
+
+test('direct patch guard distinguishes authorized branch/path from denied conditions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'oits-codex-guard-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const profile = { schemaVersion: 1, repository: 'Example/Fixture', activeBranch: 'Local',
+    branchPolicy: { writableBranches: ['Local'], allowAutoBranch: false, allowAutoPromotion: false },
+    executionPolicy: { ci: 'disabled', tests: 'on_hold', nativeProof: 'required_when_claimed' },
+    permissions: { crossRepoWrites: false, mutatingActionsRequireUserIntent: true, releaseRequiresExplicitApproval: true },
+    protectedPaths: ['protected'], holds: [], dataPolicy: 'public-standards-only' };
+  const save = () => writeFile(join(root, '.agent-standard/profile.json'), JSON.stringify(profile));
+  const event = command => ({ cwd: root, hook_event_name: 'PreToolUse', tool_name: 'apply_patch',
+    permission_mode: 'default', tool_input: { command } });
+  const allowed = '*** Begin Patch\n*** Add File: src/ok.txt\n+ok\n*** End Patch';
+  const blocked = result => assert.equal(result.hookSpecificOutput?.permissionDecision, 'deny');
+  try {
+    git('init', '-b', 'Local'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'fixture');
+    await mkdir(join(root, '.agent-standard/core'), { recursive: true });
+    for (const path of ['AGENTS.md', 'GITHUB_RULES.md', '.agent-standard/core/INDEX.md']) await writeFile(join(root, path), 'fixture rule');
+    await save();
+    assert.deepEqual(await evaluateHook(event(allowed), root), {});
+    const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart' }, root);
+    assert.match(start.hookSpecificOutput.additionalContext, /Current profile/);
+    blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: protected/old.txt\n*** Move to: src/new.txt\n*** End Patch'), root));
+    blocked(await evaluateHook(event('*** Begin Patch\n*** Add File: ../escape.txt\n+bad\n*** End Patch'), root));
+    blocked(await evaluateHook({ ...event(allowed), permission_mode: 'plan' }, root));
+    blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: .agent-standard/profile.json\n@@\n-old\n+new\n*** End Patch'), root));
+    blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: src/ok.txt\n *** Update File: protected/old.txt\n*** End Patch'), root));
+    profile.holds = [{ id: 'freeze', reason: 'fixture', paths: [], blockedActions: ['write'], until: 'approval' }];
+    await save(); blocked(await evaluateHook(event(allowed), root));
+    profile.holds = []; profile.projectPolicyRequired = true;
+    await save(); blocked(await evaluateHook(event(allowed), root));
+    await writeFile(join(root, '.agent-standard/project-policy.md'), 'fixture local policy');
+    assert.deepEqual(await evaluateHook(event(allowed), root), {});
+    await writeFile(join(root, 'AGENTS.override.md'), 'conflict');
+    blocked(await evaluateHook(event(allowed), root));
+    await rm(join(root, 'AGENTS.override.md'));
+    git('switch', '-c', 'Other'); blocked(await evaluateHook(event(allowed), root));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

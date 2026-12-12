@@ -18,6 +18,29 @@ For matching tasks, record the actual **selected Skill**, whether its `SKILL.md`
 
 Official references: https://developers.openai.com/api/docs/guides/tools-skills and https://developers.openai.com/plugins/concepts/skills . Local Codex behavior is version/config dependent and was not executed in ChatGPT/GitHub.
 
+
+## Opt-in enforcement candidate — local only
+
+Keep the same SOP and project rules. Do not install another agent, duplicate the policy or change the ChatGPT adapter. The canonical [hook template](https://github.com/OpenITStudios/M-AgentSkill/blob/main/docs/templates/codex-hooks.example.json) and [guard source](https://github.com/OpenITStudios/M-AgentSkill/blob/main/tools/codex-guard.mjs) are source candidates, not active configuration. Pin the reviewed canonical commit before using them.
+
+### Operator setup
+
+1. Inspect the actual Codex version, effective CODEX_HOME, global and project overrides, instruction budget, sandbox, approval policy and existing hooks. Preserve stricter configuration; do not blindly merge or replace it. For an observation/design task use read-only permissions; for authorized edits use workspace-write with approvals and no unrestricted escalation. Restrict other writable roots, network and credentials as applicable. These are host controls, not a grant to write or run tests.
+2. Keep a reviewed canonical checkout (Node.js and Git required) outside the target workspace and not agent-writable. Start the target session at its actual Git root. With separate operator authorization, merge the example into the target's trusted project .codex/hooks.json, replacing both platform-specific absolute paths with the pinned checkout's guard and the exact target checkout root. Do not create a second hook definition or overwrite existing hooks. Review /hooks and trust the exact configuration; do not bypass trust. Verify the effective configuration on the actual host.
+3. Keep global AGENTS guidance short: For OITS repository work, read the actual root rules, profile, local policy and target-path nested instructions before edits; obey the existing SOP, current user intent and holds. Preserve architecture and UI; verify actual diff and evidence before STOP. Do not preload unrelated Skills or grant yourself permission. Review existing global guidance before any separately authorized merge. A fallback filename does not automatically load an additional file if AGENTS.md already exists in that directory.
+4. At startup/resume/compaction, the candidate reads the required root files, validates the existing profile and local policy, and injects the profile and project policy plus a compact reminder. This is a source snapshot, not evidence that the model has followed the rules. If context output is truncated, read the actual files; if rules changed during the session, reconcile before further mutations. Read target-directory instructions explicitly, even if the session started at root. Do not infer load from a model assertion.
+
+### Guard coverage and limits
+
+- The pre-tool hook checks direct apply_patch calls: exact configured Git root, readable root rules, existing profile validator, required local policy, non-detached writable branch, no root override, plan mode, literal protected paths and active write/delete holds. It also denies direct patches to instruction/control paths (AGENTS, GITHUB_RULES, .agent-standard, .codex and .git); authorized policy maintenance requires separate operator handling. The guard never overrides host approval. It conservatively denies unsupported patch paths/patterns, symlinks, nested session cwd, unknown or ambiguous directives and root override conflicts. An approved exceptional path or policy change requires operator review, not a shell workaround.
+- It does **not** intercept arbitrary shell writes, MCP changes, alternate environments or interactive terminal input, establish user intent, prove nested instructions or Skill use, interpret all path aliases/races, or enforce semantic architecture/UI/acceptance. Shell parsing is not a security boundary. Use actual sandbox/approval restrictions and operator review for those effects; held tests and CI remain prohibited even if the hook does not intercept them. Do not use unrestricted permissions or bypass the hook to work around a denial.
+- Hook errors, skipped/untrusted hooks and specialized tool paths can leave gaps; if the hook is unavailable, keep affected writes blocked by operator-controlled permissions until verified. A project hook is not tamper-proof against an agent with unrestricted filesystem access. This candidate must not be advertised as comprehensive enforcement.
+- Use the existing Verify/Close checks instead of a mandatory Stop retry hook. A Stop hook can create a new continuation prompt; it cannot independently decide task acceptance from prose. Add only a specific observed need after a matched trial. No automatic tests, commits, publication, or downstream rollout.
+
+### Admission and evaluation
+
+Use the existing evaluation corpus, including GOV-452–GOV-457. Compare baseline and candidate under the same real Codex version/model, task, source, permissions and fixture. Check the guard's actual allow/deny and unchanged worktree, not model self-report; verify legitimate edits are not unnecessarily blocked. Capture only sanitized receipts. Test missing or untrusted hooks, wrong branch, protected move, read-only task, nested domain rules, held tests, and resumed work. Record critical violations, successful authorized outcomes, user corrections and observed cost; reject regressions. No local host trial, installation or behavioral improvement is claimed by source integration.
+
 ## Verification
 
 Use the shared workflow and target repository profile. Run checks only when permitted and when this executor can provide the needed evidence. Record the actual revision, command and outcome.
@@ -29,8 +52,9 @@ Use the shared workflow and target repository profile. Run checks only when perm
 - A Codex-generated transcript in ChatGPT ≠ ChatGPT has executed anything on the user's PC.
 - A local checkout alone ≠ permission to run every test or release.
 
-## Official documentation (checked 2026-11-13)
+## Official documentation (instruction discovery and hooks reviewed 2026-12-12)
 
+- Native hook lifecycle, coverage and trust: https://learn.chatgpt.com/docs/hooks
 - Codex CLI: https://learn.chatgpt.com/docs/codex/cli
 - AGENTS.md discovery and overrides: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 - Codex vs hosted/self-hosted execution surfaces: https://developers.openai.com/api/docs/guides/agents-api/architecture
