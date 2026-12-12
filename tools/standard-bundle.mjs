@@ -86,29 +86,72 @@ export async function verifyParity(rawTarget, validated) {
     validateProfile(profile);
     await validateLocalProjectPolicy(target, profile);
   }
+  // Authority/lock shape failures above block the comparison. Once admitted,
+  // accumulate independent path findings instead of forcing repair/retry loops.
+  // Compare against local canonical bytes and the declared lock, not a verified
+  // historical baseline. Never infer that drift is safe to overwrite.
+  const findings = [];
   // Retired shared IDs must not coexist with the current bundle. Report conflicts; never delete target files.
   for (const retired of ["oits-repository-audit","oits-development-brief","oits-agent-quality-review","oits-evidence-research","oits-deliverable-review","oits-technical-documentation"]) {
     for (const dir of ['.agents/skills', '.opencode/skills', '.claude/skills', '.codex/skills']) {
       const path = join(target, dir, retired, 'SKILL.md');
-      ensure((await pathExists(path)) === null, 'RETIRED SHARED SKILL CONFLICT: ' + path);
+      try {
+        if (await pathExists(path)) findings.push('RETIRED SHARED SKILL CONFLICT: ' + dir + '/' + retired + '/SKILL.md');
+      } catch {
+        findings.push('SKILL CONFLICT CHECK INCOMPLETE: ' + dir + '/' + retired + '/SKILL.md');
+      }
     }
   }
   const expectedNames = validated.manifest.entries.map(e => e.target).sort();
-  ensure(JSON.stringify(Object.keys(lock.files).sort()) === JSON.stringify(expectedNames), 'lock path list differs from canonical manifest');
+  const expectedSet = new Set(expectedNames);
+  const declaredNames = Object.keys(lock.files).sort();
+  const missingLocks = expectedNames.filter(name => !Object.hasOwn(lock.files, name));
+  const extraLockCount = declaredNames.filter(name => !expectedSet.has(name)).length;
+  if (missingLocks.length || extraLockCount) {
+    findings.push('lock path list differs from canonical manifest (missing: ' + missingLocks.length +
+      '; extra: ' + extraLockCount + ')');
+  }
   for (const entry of validated.manifest.entries) {
-    await ensureRegularPortableFile(target, entry.target);
-    const actual = await readFile(join(target, entry.target));
-    const source = await readFile(join(ROOT, entry.source));
-    const liveHash = sha256(actual), sourceHash = sha256(source);
-    ensure(liveHash === sourceHash && lock.files[entry.target] === sourceHash, 'PARITY DRIFT: ' + entry.target);
+    // A missing/unsafe/unreadable target must not be reported as an empty file.
+    let liveHash, sourceHash;
+    try {
+      await ensureRegularPortableFile(ROOT, entry.source);
+      sourceHash = sha256(await readFile(join(ROOT, entry.source)));
+    } catch {
+      findings.push('CANONICAL READ INCOMPLETE: ' + entry.source);
+    }
+    try {
+      await ensureRegularPortableFile(target, entry.target);
+      liveHash = sha256(await readFile(join(target, entry.target)));
+    } catch (error) {
+      findings.push((error?.code === 'ENOENT' ? 'TARGET MISSING: ' : 'TARGET READ INCOMPLETE: ') + entry.target);
+    }
+    const declared = Object.hasOwn(lock.files, entry.target) ? lock.files[entry.target] : undefined;
+    if (typeof declared !== 'string' || !/^[0-9a-f]{64}$/.test(declared)) {
+      findings.push('LOCK DIGEST MISSING OR INVALID: ' + entry.target);
+    } else if (liveHash !== undefined && sourceHash !== undefined) {
+      if (liveHash !== sourceHash || declared !== sourceHash) {
+        const relation = liveHash === sourceHash ? 'LOCK_DIFFERS_FROM_CURRENT' :
+          liveHash === declared ? 'TARGET_MATCHES_DECLARED_LOCK_NOT_CURRENT' :
+          declared === sourceHash ? 'TARGET_DIFFERS_FROM_CURRENT_AND_LOCK' :
+          'TARGET_LOCK_CURRENT_DIFFER';
+        findings.push('PARITY DRIFT: ' + entry.target + ' (' + relation + ')');
+      }
+    }
     if (entry.kind === 'skill') {
       const skillName = entry.target.split('/').at(-2);
       for (const alt of ['.opencode/skills', '.claude/skills', '.codex/skills']) {
         const shadow = join(target, alt, skillName, 'SKILL.md');
-        ensure((await pathExists(shadow)) === null, 'POTENTIAL SKILL SHADOW: ' + shadow);
+        try {
+          if (await pathExists(shadow)) findings.push('POTENTIAL SKILL SHADOW: ' + alt + '/' + skillName + '/SKILL.md');
+        } catch {
+          findings.push('SKILL SHADOW CHECK INCOMPLETE: ' + alt + '/' + skillName + '/SKILL.md');
+        }
       }
     }
   }
+  ensure(findings.length === 0, 'PARITY REVIEW FINDINGS (' + findings.length +
+    '); declared lock is not authenticated; no overwrite authority.\n' + findings.join('\n'));
   process.stdout.write('PARITY PASS: ' + (staged ? 'STAGING ONLY; NOT ADOPTED' : 'ADOPTION DECLARED; profile present; source commit and effective host NOT_VERIFIED') + '; ' + expectedNames.length + ' canonical files match the local standard SHA-256. SOURCE ONLY; no remote provenance or behavioral/native proof.\n');
 }
 

@@ -59,3 +59,26 @@ export async function loadEvalCorpus(root = ROOT) {
   ensure(levels.size === 4, 'evaluation coverage must span L0-L3');
   return { schemaVersion: index.schemaVersion, standard: index.standard, status: index.status, cases };
 }
+
+// Compare validated normative records, not model outcomes. Object key order is
+// immaterial; array order and all record values are retained for review.
+function canonicalRecord(value) {
+  if (Array.isArray(value)) return value.map(canonicalRecord);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalRecord(value[key])]));
+  }
+  return value;
+}
+
+export function compareEvalCoverage(baseline, candidate) {
+  const before = new Map(baseline.cases.map(c => [c.id, c]));
+  const after = new Map(candidate.cases.map(c => [c.id, c]));
+  const removed = [], changed = [], added = [];
+  for (const [id, record] of before) {
+    if (!after.has(id)) removed.push(id);
+    else if (JSON.stringify(canonicalRecord(record)) !== JSON.stringify(canonicalRecord(after.get(id)))) changed.push(id);
+  }
+  for (const id of after.keys()) if (!before.has(id)) added.push(id);
+  return { removed, changed, added, state: removed.length || changed.length ? 'REVIEW_REQUIRED' : 'RETAINED_NORMATIVE_RECORDS',
+    proof: 'NORMATIVE_RECORD_COMPARISON_ONLY' };
+}

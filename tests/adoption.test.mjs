@@ -67,6 +67,45 @@ test('offline package creates verifiable byte-identical bundle, and drift fails'
   }
 });
 
+test('one parity review reports independent drift, missing files and shadow without mutation', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'oits-parity-findings-'));
+  const target = join(parent, 'bundle');
+  try {
+    const pack = run('package', target);
+    assert.equal(pack.status, 0, pack.stderr);
+    const lockPath = join(target, '.agent-standard/standard.lock.json');
+    const lock = JSON.parse(await readFile(lockPath, 'utf8'));
+    const oldBytes = 'older declared bytes';
+    const { createHash } = await import('node:crypto');
+    const digest = value => createHash('sha256').update(value).digest('hex');
+    await writeFile(join(target, 'AGENTS.md'), oldBytes);
+    lock.files['AGENTS.md'] = digest(oldBytes);
+    await appendFile(join(target, 'GITHUB_RULES.md'), '\nlocal-only edit\n');
+    lock.files['.agent-standard/core/INDEX.md'] = 'a'.repeat(64);
+    delete lock.files['.agent-standard/methods.json'];
+    await rm(join(target, '.agent-standard/core/execution-sop.md'));
+    const shadow = join(target, '.claude/skills/oits-developing/SKILL.md');
+    await mkdir(dirname(shadow), { recursive: true });
+    await writeFile(shadow, 'local domain fixture');
+    await writeFile(lockPath, JSON.stringify(lock));
+    const before = await readFile(lockPath, 'utf8');
+    const bad = run('verify', target);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /PARITY DRIFT: AGENTS.md \(TARGET_MATCHES_DECLARED_LOCK_NOT_CURRENT\)/);
+    assert.match(bad.stderr, /PARITY DRIFT: GITHUB_RULES.md \(TARGET_DIFFERS_FROM_CURRENT_AND_LOCK\)/);
+    assert.match(bad.stderr, /PARITY DRIFT: .agent-standard\/core\/INDEX.md \(LOCK_DIFFERS_FROM_CURRENT\)/);
+    assert.match(bad.stderr, /TARGET MISSING: .agent-standard\/core\/execution-sop.md/);
+    assert.match(bad.stderr, /LOCK DIGEST MISSING OR INVALID: .agent-standard\/methods.json/);
+    assert.match(bad.stderr, /POTENTIAL SKILL SHADOW/);
+    assert.doesNotMatch(bad.stdout, /PARITY PASS/);
+    assert.equal(await readFile(lockPath, 'utf8'), before);
+    assert.equal(await readFile(join(target, 'AGENTS.md'), 'utf8'), oldBytes);
+    assert.equal(await readFile(shadow, 'utf8'), 'local domain fixture');
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
 test('alternate-host duplicate skill ID is rejected', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'oits-agent-shadow-'));
   const target = join(parent, 'bundle');

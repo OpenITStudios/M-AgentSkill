@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../tools/standard-common.mjs';
-import { loadEvalCorpus } from '../tools/eval-corpus.mjs';
+import { loadEvalCorpus, compareEvalCoverage } from '../tools/eval-corpus.mjs';
 
 test('evaluation shards preserve index coverage and reject invalid storage', async () => {
   const original = await loadEvalCorpus(ROOT);
@@ -60,4 +60,27 @@ test('evaluation shards preserve index coverage and reject invalid storage', asy
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('baseline comparison detects removed or changed records despite equal counts', async () => {
+  const baseline = await loadEvalCorpus(ROOT);
+  const candidate = structuredClone(baseline);
+  const first = candidate.cases[0];
+  const second = candidate.cases[1];
+  candidate.cases[0] = { ...first, expected: [...first.expected, 'new_requirement_fixture'] };
+  candidate.cases.splice(1, 1);
+  candidate.cases.push({ ...second, id: 'GOV-999' });
+  assert.equal(candidate.cases.length, baseline.cases.length);
+  const result = compareEvalCoverage(baseline, candidate);
+  assert.deepEqual(result.removed, [second.id]);
+  assert.deepEqual(result.changed, [first.id]);
+  assert.deepEqual(result.added, ['GOV-999']);
+  assert.equal(result.state, 'REVIEW_REQUIRED');
+  assert.equal(result.proof, 'NORMATIVE_RECORD_COMPARISON_ONLY');
+  const reordered = structuredClone(baseline);
+  reordered.cases[0] = Object.fromEntries(Object.entries(first).reverse());
+  assert.equal(compareEvalCoverage(baseline, reordered).state, 'RETAINED_NORMATIVE_RECORDS');
+  const appended = structuredClone(baseline);
+  appended.cases.push({ ...second, id: 'GOV-999' });
+  assert.equal(compareEvalCoverage(baseline, appended).state, 'RETAINED_NORMATIVE_RECORDS');
 });

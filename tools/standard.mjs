@@ -9,7 +9,7 @@ import { join, resolve, relative } from 'node:path';
 import { ROOT, ensure, safeRelativePath, readJson, ensureRegularPortableFile, requireKnownKeys, pathExists } from './standard-common.mjs';
 import { PROFILE_PATH, validateProfile, validateLocalProjectPolicy } from './standard-profile.mjs';
 import { packageBundle, verifyParity } from './standard-bundle.mjs';
-import { loadEvalCorpus } from './eval-corpus.mjs';
+import { loadEvalCorpus, compareEvalCoverage } from './eval-corpus.mjs';
 
 const MANIFEST_PATH = 'registry/standard.manifest.json';
 const ALLOWED_KINDS = new Set(['root', 'core', 'skill', 'skill_reference', 'adapter', 'method_registry']);
@@ -667,15 +667,23 @@ async function validateCanonical() {
 
 async function main() {
   const command = process.argv[2] || 'validate';
+  const args = process.argv.slice(3);
+  const baseline = command === 'validate' && args.length === 2 && args[0] === '--baseline' && args[1] ? args[1] : null;
+  if (command === 'validate') ensure(args.length === 0 || baseline, 'validate accepts only optional --baseline BASELINE_DIR');
   const validated = await validateCanonical();
   if (command === 'validate') {
+    if (baseline) {
+      const comparison = compareEvalCoverage(await loadEvalCorpus(resolve(baseline)), await loadEvalCorpus(ROOT));
+      process.stdout.write(JSON.stringify(comparison, null, 2) + '\n');
+      ensure(comparison.state === 'RETAINED_NORMATIVE_RECORDS', 'BASELINE REVIEW REQUIRED: reconcile removed or changed normative records; not a behavioral regression verdict.');
+    }
     process.stdout.write('VALIDATE PASS: ' + validated.manifest.entries.length + ' portable files; ' + validated.skillCount + ' core skills; ' + validated.caseCount + ' normative cases. NO MODEL TESTS RUN.\n');
   } else if (command === 'package') {
     await packageBundle(process.argv[3], validated);
   } else if (command === 'verify') {
     await verifyParity(process.argv[3], validated);
   } else {
-    throw new Error('usage: node tools/standard.mjs [validate | package NEW_DIR | verify TARGET_DIR]');
+    throw new Error('usage: node tools/standard.mjs [validate [--baseline BASELINE_DIR] | package NEW_DIR | verify TARGET_DIR]');
   }
 }
 
