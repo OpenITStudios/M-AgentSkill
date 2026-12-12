@@ -45,7 +45,13 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     ]);
     assert.deepEqual(current.inventory.historicalPaths, ['new name.txt', 'old name.txt', 'temporary.txt']);
     assert.deepEqual(current.inventory.historicalOnlyPaths, ['temporary.txt']);
-    assert.deepEqual(check(latest, latest).inventory.historicalPaths, []);
+    const emptyInterval = check(latest, latest);
+    assert.deepEqual(emptyInterval.inventory, {
+      state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA',
+      commits: [], netPaths: [], historicalPaths: [], historicalOnlyPaths: [],
+      historicalPathAndSemanticReview: 'REQUIRED_NOT_PERFORMED'
+    });
+    assert.equal(emptyInterval.contextReadiness, 'NOT_EVALUATED');
     assert.equal(current.inventory.historicalPathAndSemanticReview, 'REQUIRED_NOT_PERFORMED');
     const withoutBaseline = check(latest);
     assert.equal(withoutBaseline.inventory.state, 'NOT_REQUESTED');
@@ -57,6 +63,7 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     // A shallow graph must never be presented as a complete reviewed interval.
     await writeFile(join(root, '.git', 'shallow'), latest + '\n');
     assert.equal(check(latest, base).inventory.state, 'INCOMPLETE');
+    assert.equal(check(latest, latest).inventory.state, 'INCOMPLETE');
     await rm(join(root, '.git', 'shallow'));
 
     await writeFile(join(root, 'untracked.txt'), 'preserve');
@@ -130,6 +137,39 @@ test('historical inventory includes retained merge-only changes and transient pa
     assert.equal(git('rev-parse', 'HEAD'), remoteHead);
     assert.equal(git('status', '--porcelain=v1'), '');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('batched metadata paths honor linked worktree and shared graph state', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'oits-context-linked-'));
+  const main = join(parent, 'main');
+  const linked = join(parent, 'linked with spaces');
+  await mkdir(main);
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Fixture',
+    '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    ...args], { cwd, encoding: 'utf8' }).trim();
+  try {
+    git(main, 'init', '-b', 'Local');
+    git(main, 'commit', '--allow-empty', '-m', 'fixture');
+    const head = git(main, 'rev-parse', 'HEAD');
+    git(main, 'worktree', 'add', '-b', 'Linked', linked);
+    const check = () => inspectLocalContext({ root: linked, branch: 'Linked', remoteHead: head, baseline: head });
+    assert.equal(check().state, 'MATCHED_CLEAN_METADATA');
+    const marker = git(linked, 'rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD');
+    await writeFile(marker, head + '\n');
+    assert.ok(check().blockers.includes('GIT_OPERATION_IN_PROGRESS'));
+    assert.ok(check().operations.includes('MERGE_HEAD'));
+    const mainResult = inspectLocalContext({ root: main, branch: 'Local', remoteHead: head });
+    assert.ok(!mainResult.operations.includes('MERGE_HEAD'));
+    await rm(marker);
+    assert.equal(check().state, 'MATCHED_CLEAN_METADATA');
+    const graft = git(linked, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts');
+    await mkdir(join(graft, '..'), { recursive: true });
+    await writeFile(graft, head + '\n');
+    const grafted = check();
+    assert.equal(grafted.history, 'SHALLOW_OR_GRAFTED');
+    assert.equal(grafted.inventory.state, 'INCOMPLETE');
+    await rm(graft);
+  } finally { await rm(parent, { recursive: true, force: true }); }
 });
 
 test('invalid identity cannot be used as a Git revision expression', () => {

@@ -6,7 +6,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { lstatSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SHA = /^[a-f0-9]{40}$/;
@@ -34,6 +34,26 @@ const line = (root, ...args) => decode(run(root, args).stdout).trim();
 function present(path) {
   try { lstatSync(path); return true; }
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+}
+// Resolve all fixed metadata paths in one Git invocation. Git owns linked
+// worktree/common-dir routing; never construct these paths under root/.git.
+// Its line-framed output must have the exact expected count and suffixes.
+const operationNames = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'REBASE_HEAD',
+  'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START'];
+function metadataPaths(root) {
+  const names = [...operationNames, 'info/grafts'];
+  const args = ['rev-parse', '--path-format=absolute', ...names.flatMap(name => ['--git-path', name])];
+  const lines = decode(run(root, args).stdout).split('\n');
+  if (lines.pop() !== '' || lines.length !== names.length) throw new Error('AMBIGUOUS_GIT_METADATA_PATHS');
+  const paths = lines.map((entry, index) => {
+    const path = entry.replace(/\r$/, '');
+    const normalized = process.platform === 'win32' ? path.replace(/\\/g, '/') : path;
+    if (!isAbsolute(path) || !normalized.endsWith('/' + names[index])) {
+      throw new Error('AMBIGUOUS_GIT_METADATA_PATHS');
+    }
+    return [names[index], path];
+  });
+  return Object.fromEntries(paths);
 }
 function headState(root) {
   const head = line(root, 'rev-parse', '--verify', 'HEAD');
@@ -103,16 +123,15 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
     result.worktree = run(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
       '--ignore-submodules=none']).stdout.length ? 'CHANGES_PRESENT' : 'CLEAN';
     if (result.worktree !== 'CLEAN') result.blockers.push('LOCAL_CHANGES_REQUIRE_RECONCILIATION');
-    const gitPath = name => line(cwd, 'rev-parse', '--path-format=absolute', '--git-path', name);
-    result.operations = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'REBASE_HEAD',
-      'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START'].filter(name => present(gitPath(name)));
+    const gitPaths = metadataPaths(cwd);
+    result.operations = operationNames.filter(name => present(gitPaths[name]));
     if (result.operations.length) result.blockers.push('GIT_OPERATION_IN_PROGRESS');
     const sparse = run(cwd, ['config', '--bool', '--get', 'core.sparseCheckout'], [0, 1]);
     result.sparseCheckout = sparse.status === 0 && decode(sparse.stdout).trim() === 'true';
     if (result.sparseCheckout) result.blockers.push('SPARSE_CHECKOUT_REQUIRES_SOURCE_COVERAGE');
     const shallow = line(cwd, 'rev-parse', '--is-shallow-repository');
     if (!['true', 'false'].includes(shallow)) throw new Error('UNKNOWN_HISTORY_DEPTH');
-    const incompleteGraph = shallow === 'true' || present(gitPath('info/grafts'));
+    const incompleteGraph = shallow === 'true' || present(gitPaths['info/grafts']);
     result.history = incompleteGraph ? 'SHALLOW_OR_GRAFTED' : 'NOT_SHALLOW_OR_GRAFTED';
     const hasRemote = objectAvailable(cwd, remoteHead);
     if (start.head === remoteHead) result.relation = 'MATCHED_SUPPLIED_SHA';
@@ -124,8 +143,14 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
     if (result.relation !== 'MATCHED_SUPPLIED_SHA') result.blockers.push('LOCAL_REMOTE_RECONCILIATION_REQUIRED');
 
     if (baseline !== undefined) {
-      if (!hasRemote || !objectAvailable(cwd, baseline) || incompleteGraph) {
+      if (!hasRemote || (baseline !== remoteHead && !objectAvailable(cwd, baseline)) || incompleteGraph) {
         result.inventory.reason = 'REQUIRED_OBJECTS_OR_COMPLETE_HISTORY_UNAVAILABLE';
+      } else if (baseline === remoteHead) {
+        // Identical explicit, available endpoints define an empty commit interval.
+        // Preserve every graph/worktree/authority boundary and the output shape.
+        result.inventory = { state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA',
+          commits: [], netPaths: [], historicalPaths: [], historicalOnlyPaths: [],
+          historicalPathAndSemanticReview: 'REQUIRED_NOT_PERFORMED' };
       } else if (!isAncestor(cwd, baseline, remoteHead)) {
         result.inventory.reason = 'BASELINE_NOT_ANCESTOR_REVIEW_BOTH_HISTORIES';
       } else {
