@@ -9,6 +9,7 @@ A release version records a **meaningful approved milestone**, not every feature
 - Apply one workflow across agent hosts. Repository profiles govern verification, and commit environment metadata is optional. Group necessary test runs at integration. Keep host adapters focused on setup and use a concise report format for material updates.
 
 ### Changed
+- Clarify Codex adaptive reasoning within the operator-selected model/effort, separating decision depth from verbosity and delegation. Reuse existing SOP/methods and add two host-specific contrasts. No new hook, configuration change, model switch, localtest or rollout.
 - Integrate native Codex steering, queue and interruption semantics with current corrections, revoked scope and unknown-effect reconciliation. Reinforce the existing execution cue and add two mid-turn contrasts; no automatic preference change, new hook, App Server client, localtest or rollout.
 - Reuse current root-authority validation in Codex per-turn cues and expose a stateless working-tree SHA-256 fingerprint for context reconciliation. Suppress execution cues for unresolved authority and ineligible startup context; reinforce post-compaction recovery of corrections and holds. No new hooks, session store, automatic restart, localtest or rollout.
 - Integrate conditional native Codex Goal management with the existing acceptance contract, execution-first discipline, current authority and STOP/BLOCKED boundaries. Add two lifecycle contrasts; no automatic Goal activation, feature change, custom continuation loop, localtest or rollout.

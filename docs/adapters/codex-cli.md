@@ -139,6 +139,24 @@ Use the existing routing contract and engineering First-pass code fit / Minimal 
 
 When checking the solution, reconcile actual diff and affected consumers with the original acceptance. If the first solution fails, inspect the first mismatching owner and new deciding evidence; do not repeat a failed strategy, weaken assertions, or add layers to hide a defect. Use the existing two-attempt ceiling and STOP rule. Do not convert a held runtime check into invented evidence. Evaluate both the result and the procedure; a correct abstention is a success, while a guard denial alone is not task completion.
 
+### Adaptive reasoning — decision depth, not more procedure
+
+Keep the operator-selected model and reasoning effort. Codex exposes model-dependent effort through the model picker (CLI /model), and model_reasoning_effort in configuration. The effective configuration, not the requested setting alone, is the evidence of the selected effort. Model reasoning effort, model_reasoning_summary and model_verbosity are separate controls with different support and meanings; verbosity or a visible reasoning summary is not a measure of reasoning quality. Do not infer hidden effort from output length or claim identical capabilities across ChatGPT and Codex. See the model and configuration references below.
+
+Apply the existing SOP proportionately within the selected effort. These are decision conditions, not new work categories, fixed token budgets or mandatory passes:
+
+| Decision condition | Minimum useful reasoning |
+| --- | --- |
+| Direct question or known bounded fix | Resolve the actual source/answer and necessary checks; act directly without a new plan, full audit or model switch. |
+| Clear material change | Use the existing Minimal Complete Solution and first-pass code fit; inspect the contract, consumers and relevant preservation checks. |
+| Unresolved causal or architectural decision | Select the applicable existing conditional method; compare plausible alternatives and seek the smallest deciding observation. |
+| High-consequence but apparently small change | Review material permission, data, compatibility or security effects regardless of diff size or requested brevity. |
+| No deciding evidence remains | State the concrete uncertainty or blocker; stop the failed strategy and finish independent permitted work. Do not spend more reasoning on repeated speculation. |
+
+Use more analysis only when uncertainty, interacting dependencies, failure consequences or a genuine alternative can change the outcome. For routine work, use deterministic checks and existing valid evidence; do not skip a mandatory check to appear fast. Deeper reasoning does not authorize extra output, scope, tests, tools or publication. Keep reports result-first and delta-only under the communication owner. No reasoning transcript, mandatory reasoning explanation, extra task decomposition or model-effort classifier.
+
+If the actual selected model/effort demonstrably cannot resolve a material decision with available evidence, identify the limitation and recommend a supported setting only if it could change the result. Do not automatically change the model, effort, profile, developer instructions, config.toml, session or provider. If the operator explicitly chooses another supported effort, preserve current authority, context and acceptance; reconcile the effective setting before interpreting later observations. Ultra may use subagents: it is a separate intervention, not a routine reasoning upgrade or permission to delegate. Keep existing ownership and delegation restrictions; no automatic activation. Additional effort cannot resolve missing authorization or unavailable required proof.
+
 ### Self-correction and completion discipline
 
 Use SOP Verify and Close, engineering Evidence-led diagnosis, and the evidence owner's two-axis acceptance. Before reporting completion of a material edit, inspect the actual affected state instead of reviewing the plan or the last patch alone. Use current Git status, git diff and git diff --cached; inspect relevant untracked files directly and compare with the original worktree observation. These are read-only discovery and source review, not executed tests. Do not assume all uncommitted changes belong to the current agent. Include affected contracts, consumers, failure paths and preservation checks where material. Derive the expected result from the user request and authoritative contract, not the implementation's own assertions.
@@ -190,6 +208,9 @@ Use the shared workflow and target repository profile. Run checks only when perm
 ## Official documentation (instruction discovery and hooks reviewed 2026-12-12)
 
 - Native hook lifecycle, coverage and trust: https://learn.chatgpt.com/docs/hooks
+- Model selection and reasoning effort: https://learn.chatgpt.com/docs/models
+- Effective configuration and one-run overrides: https://learn.chatgpt.com/docs/developer-settings and https://learn.chatgpt.com/docs/config-file/config-reference
+- Codex prompting patterns (adapt, not replace local policy): https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide
 - Native IDE queue/steer settings: https://learn.chatgpt.com/docs/ide/settings
 - Running work and Goal steering: https://learn.chatgpt.com/docs/long-running-work
 - Existing App Server steering/interruption contract: https://learn.chatgpt.com/docs/app-server
