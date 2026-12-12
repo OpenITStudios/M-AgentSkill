@@ -11,8 +11,11 @@ const policyPath = '.agent-standard/project-policy.md';
 const required = ['AGENTS.md', 'GITHUB_RULES.md', profilePath, '.agent-standard/core/INDEX.md'];
 const deny = reason => ({ hookSpecificOutput: { hookEventName: 'PreToolUse',
   permissionDecision: 'deny', permissionDecisionReason: reason } });
-const context = additionalContext => ({ hookSpecificOutput: {
-  hookEventName: 'SessionStart', additionalContext } });
+const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
+  hookEventName, additionalContext } });
+
+// A small per-turn cue, not a task classifier or a second SOP.
+const turnCue = 'For repository work only: recover the current user goal and authority; reuse the existing acceptance contract and first responsible owner. Before edits read applicable current rules, nested instructions, owning source and affected consumers. Inspect/design remains read-only; ambiguous material decisions need clarification. Prefer the smallest compatible change; preserve architecture, UI and local holds. Verify actual diff and proof, finish feasible authorized work, then STOP. A continuation or old Next is not new permission. For unrelated questions answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -38,12 +41,10 @@ async function inspect(event, expectedRoot) {
   const profile = JSON.parse(files[profilePath]);
   validateProfile(profile);
   await validateLocalProjectPolicy(root, profile);
-  if (await pathExists(join(root, policyPath))) {
-    files[policyPath] = await readFile(join(root, policyPath), 'utf8');
-  }
+  const localPolicy = Boolean(await pathExists(join(root, policyPath)));
   // Reject shadowed root at the guarded edit boundary, rather than guessing override authority.
   const override = await pathExists(join(root, 'AGENTS.override.md'));
-  return { root, cwd, head, branch, profile, files, override: Boolean(override) };
+  return { root, cwd, head, branch, profile, localPolicy, override: Boolean(override) };
 }
 
 function assertLiteralPath(path) {
@@ -82,7 +83,7 @@ async function patchTargets(command, root) {
         if (!state) break;
         ensure(!state.isSymbolicLink(), 'Symlinked patch path requires operator review.');
       }
-      targets.push({ key, deletion: action === 'Delete File' });
+      targets.push({ name, key, deletion: action === 'Delete File' });
       if (action === 'Move to') { targets.at(-2).deletion = true; operation = 'Move to'; }
     } else {
       ensure(operation && (line === '*** End of File' || line.startsWith('@@') ||
@@ -93,7 +94,34 @@ async function patchTargets(command, root) {
   return targets;
 }
 
+// Check only ancestors of actual patch endpoints (including both ends of moves).
+// Presence/readability is not model loading or semantic compliance.
+async function scopedInstructions(root, targets) {
+  const visited = new Set(), rules = [];
+  for (const { name } of targets) {
+    const parts = name.split('/').slice(0, -1);
+    for (let depth = 1; depth <= parts.length; depth++) {
+      const dir = parts.slice(0, depth).join('/');
+      if (visited.has(dir)) continue;
+      visited.add(dir);
+      const state = await pathExists(join(root, dir));
+      if (!state) break;
+      ensure(state.isDirectory() && !state.isSymbolicLink(), 'Invalid patch ancestor; operator review required.');
+      const override = dir + '/AGENTS.override.md';
+      ensure(!(await pathExists(join(root, override))), 'Nested AGENTS.override.md requires operator review: ' + override);
+      const rule = dir + '/AGENTS.md';
+      if (!(await pathExists(join(root, rule)))) continue;
+      await ensureRegularPortableFile(root, rule);
+      ensure((await readFile(join(root, rule), 'utf8')).trim(), 'Empty scoped instruction: ' + rule);
+      rules.push(rule);
+    }
+  }
+  return rules;
+}
+
 export async function evaluateHook(event, expectedRoot) {
+  // Do not inspect, classify, echo or retain the user's prompt.
+  if (event?.hook_event_name === 'UserPromptSubmit') return context('UserPromptSubmit', turnCue);
   if (event?.hook_event_name !== 'SessionStart' &&
       !(event?.hook_event_name === 'PreToolUse' && event.tool_name === 'apply_patch')) return {};
   const patch = event.hook_event_name === 'PreToolUse';
@@ -101,14 +129,18 @@ export async function evaluateHook(event, expectedRoot) {
     const s = await inspect(event, expectedRoot);
     const p = s.profile;
     if (!patch) {
-      return context([
+      return context('SessionStart', [
         'OITS Codex startup (source snapshot, not permission or proof): ' + p.repository +
           ' / ' + s.branch + ' / ' + s.head,
-        'Required root files were readable. Read current AGENTS.md, GITHUB_RULES.md and policy index; load only relevant owners and target-path nested instructions before acting. Establish user intent, acceptance, worktree, scope, holds and selected Skill. Reconcile any effective overrides or changed rules. Never infer write, test or release permission from this context.',
+        'Required root files were readable. Read actual AGENTS.md, GITHUB_RULES.md, ' + profilePath +
+          ', .agent-standard/core/INDEX.md' + (s.localPolicy ? ', and ' + policyPath : '') +
+          '. Read target-path rules and relevant owner contracts; do not infer model loading from this snapshot.',
+        'CI=' + p.executionPolicy.ci + '; tests=' + p.executionPolicy.tests +
+          '; active hold count=' + p.holds.length + '; protected path count=' + p.protectedPaths.length +
+          '. Read actual profile for all restrictions.',
         s.override ? 'Root AGENTS.override.md exists: direct patch is blocked pending operator review.' : '',
-        'Current profile (restrictions only):\n' + s.files[profilePath],
-        s.files[policyPath] ? 'Current local project policy:\n' + s.files[policyPath] : '',
-        'Before completion, compare actual affected diff with scope, architecture, UI preservation and acceptance; report observed proof and held checks. No automatic tests, commits, pushes or follow-up loops.'
+        turnCue,
+        'On resume/compaction re-pin current source and reconcile unfinished work, dirty/staged changes, and current permissions; reuse settled decisions. Do not repeat the full workflow or invent a new checkpoint.'
       ].filter(Boolean).join('\n\n'));
     }
     ensure(!s.override, 'Root AGENTS.override.md requires operator review.');
@@ -129,11 +161,16 @@ export async function evaluateHook(event, expectedRoot) {
         ensure(paths.length && !paths.some(path => intersects(path, target.key)), 'Active write/delete hold: direct patch denied.');
       }
     }
+    const rules = await scopedInstructions(s.root, targets);
     // No allow override: the host must still apply its own permission and sandbox checks.
-    return {};
+    // Additional context is feedback, not proof of a read before this pending patch.
+    return rules.length ? context('PreToolUse',
+      'Scoped rules exist for this patch: ' + rules.slice(0, 12).join(', ') +
+      (rules.length > 12 ? ' (additional scoped paths exist; inspect target ancestors)' : '') +
+      '. Confirm actual instructions were read and applied; review affected diff before further changes or completion. This notice is not a read receipt.') : {};
   } catch (error) {
     const reason = 'OITS Codex guard: ' + (error?.message || 'inspection failed');
-    return patch ? deny(reason) : context(reason + '. Read-only diagnosis only; do not work around missing authority.');
+    return patch ? deny(reason) : context('SessionStart', reason + '. Read-only diagnosis only; do not work around missing authority.');
   }
 }
 
@@ -145,7 +182,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     event = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     process.stdout.write(JSON.stringify(await evaluateHook(event, process.argv[2])) + '\n');
   } catch {
-    // The command is registered only for SessionStart and direct patch. An invalid payload
+    // An invalid payload
     // cannot reliably identify the event; the host may fail open. Do not claim coverage.
     process.stderr.write('OITS Codex guard: invalid hook input or handler failure.\n');
     process.exitCode = 2;

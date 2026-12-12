@@ -10,7 +10,7 @@
             "command": "node \"/absolute/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"/absolute/target/repo\"",
             "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
             "timeout": 15,
-            "additionalContextLimit": 24000,
+            "additionalContextLimit": 2500,
             "statusMessage": "Checking OITS repository context"
           }
         ]
@@ -26,6 +26,20 @@
             "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
             "timeout": 15,
             "statusMessage": "Checking OITS direct patch"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"/absolute/target/repo\"",
+            "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
+            "timeout": 5,
+            "additionalContextLimit": 2500,
+            "statusMessage": "Applying OITS work discipline"
           }
         ]
       }
