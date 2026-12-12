@@ -42,7 +42,19 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     profile.holds = []; profile.executionPolicy.tests = 'on_hold';
     await save();
     assert.deepEqual(await evaluateHook(event(allowed), root), {});
-    const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart' }, root);
+    // Commit only synthetic fixture instructions; exercise clean and dirty snapshots.
+    git('add', 'AGENTS.md', 'GITHUB_RULES.md', '.agent-standard');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixture instructions');
+    const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'startup' }, root);
+    assert.match(start.hookSpecificOutput.additionalContext, /Worktree snapshot: CLEAN/);
+    assert.match(start.hookSpecificOutput.additionalContext, /do not assume the latest commit/);
+    await writeFile(join(root, 'PRIVATE_FIXTURE_FILENAME.txt'), 'fixture content');
+    const resumed = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'resume' }, root);
+    assert.match(resumed.hookSpecificOutput.additionalContext, /Worktree snapshot: CHANGES_PRESENT/);
+    assert.match(resumed.hookSpecificOutput.additionalContext, /first unfinished authorized unit/);
+    assert.match(resumed.hookSpecificOutput.additionalContext, /Compare prior HEAD/);
+    assert.doesNotMatch(resumed.hookSpecificOutput.additionalContext, /PRIVATE_FIXTURE_FILENAME/);
+    await rm(join(root, 'PRIVATE_FIXTURE_FILENAME.txt'));
     assert.match(start.hookSpecificOutput.additionalContext, /Read actual AGENTS.md/);
     assert.match(start.hookSpecificOutput.additionalContext, /tests=on_hold/);
     assert.doesNotMatch(start.hookSpecificOutput.additionalContext, /"protectedPaths"/);

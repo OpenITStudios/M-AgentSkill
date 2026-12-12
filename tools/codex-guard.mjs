@@ -15,12 +15,31 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'For repository work only: recover the current user goal and authority; reuse the existing acceptance contract and first responsible owner. Before edits read applicable current rules, nested instructions, owning source and affected consumers. Inspect/design remains read-only; ambiguous material decisions need clarification. Prefer the smallest compatible change; preserve architecture, UI and local holds. Verify actual diff and proof, finish feasible authorized work, then STOP. A continuation or old Next is not new permission. For unrelated questions answer directly.';
+const turnCue = 'Repository work: resolve the user goal, topic, authorized effects and acceptance before choosing a solution. A correction changes only its named dimension; a new goal does not revive old work. For continuation use current conversation, existing status/source and relevant decisions, not newest commit or memory alone. If context is intact, resume the first unfinished authorized unit without replanning; otherwise follow the recovery policy. Read applicable rules, first responsible owner and affected consumers before edits. Discussion/design is read-only; distinguish a proposed cause from a requirement. Ask only one consequential question after available evidence is exhausted. Preserve architecture, UI, holds and unrelated changes. Verify actual diff and proof, complete feasible authorized work, then STOP. Old Next is not permission. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
+  env.GIT_OPTIONAL_LOCKS = '0';
   return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout: 3000,
     stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+// Startup-only observation; never expose filenames, file contents, or transcript data.
+// A failed/large status read is UNKNOWN, never a clean worktree.
+function worktreeState(root) {
+  try {
+    return git(root, 'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=none')
+      ? 'CHANGES_PRESENT' : 'CLEAN';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
+function recoveryCue(source) {
+  if (source === 'resume' || source === 'compact' || source === 'fork') {
+    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reuse settled facts. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary.';
+  }
+  return 'New/cleared/unknown session: do not assume the latest commit, branch name, or another session identifies the requested topic. Resolve it from the user request and available current context. For returning work with material gaps, read the existing status/source and recovery policy before any affected edit. Ask one question only if consequential ambiguity remains.';
 }
 
 async function inspect(event, expectedRoot) {
@@ -172,8 +191,10 @@ export async function evaluateHook(event, expectedRoot) {
           '; active hold count=' + p.holds.length + '; protected path count=' + p.protectedPaths.length +
           '. Read actual profile for all restrictions.',
         s.override ? 'Root AGENTS.override.md exists: direct patch is blocked pending operator review.' : '',
+        'Worktree snapshot: ' + worktreeState(s.root) + '. Inspect actual staged/unstaged/untracked changes when relevant; never attribute existing changes to yourself or revert them without authority.',
         turnCue,
-        'On resume/compaction re-pin current source and reconcile unfinished work, dirty/staged changes, and current permissions; reuse settled decisions. Do not repeat the full workflow or invent a new checkpoint.'
+        recoveryCue(event.source),
+        'Continuity owners: .agent-standard/core/context-and-session-continuity.md and commit-continuity-and-recovery.md; intent owner: decision-routing-and-ownership.md. Read applicable sections when needed, not all history or policy files.'
       ].filter(Boolean).join('\n\n'));
     }
     ensure(!s.override, 'Root AGENTS.override.md requires operator review.');
