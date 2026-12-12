@@ -45,7 +45,7 @@ From Codex, Claude Code, T3 or another host with access to the target source, su
 - **Distribution contracts:** `registry/standard.manifest.json`, `registry/methods.json`, and `schemas/` define the canonical package's structure and metadata.
 - **Review source:** `tools/`, `tests/`, and `evals/` contain static validation, authored regression tests, and normative evaluation cases. The [evaluation guide](evals/README.md) routes to focused case shards; the offline validator checks their complete corpus. Normative cases are **not executed model results**.
 
-The optional [Codex enforcement candidate](docs/adapters/codex-cli.md#opt-in-enforcement-candidate--local-only) adds a reviewed local startup and direct-patch guard, not an installed runtime. It requires separate operator setup and real host verification.
+The optional [Codex enforcement candidate](docs/adapters/codex-cli.md#opt-in-enforcement-candidate--local-only) adds local startup, direct-patch and narrow shell tripwires plus a strict native permission example, not an installed runtime. It requires separate operator setup and real host verification.
 
 AgentSkill is a standards source, not an IDE, Blockbench or Minecraft runtime, native test runner, or production deployment service.
 

@@ -119,7 +119,40 @@ async function scopedInstructions(root, targets) {
   return rules;
 }
 
+// Targeted direct-command tripwires, not a shell parser or a command allowlist.
+// Never execute, rewrite, log, or interpolate the supplied command.
+async function shellTripwire(event, expectedRoot) {
+  const command = event.tool_input?.command;
+  if (typeof command !== 'string') return deny('OITS Codex guard: unknown Bash command input; operator review required.');
+  const text = command.trimStart();
+  // Exact read-only forms for repository identity/config inspection.
+  if (/^git(?:\.exe)?[ \t]+(?:remote(?:[ \t]+-v)?|config[ \t]+(?:--get|--get-all)[ \t]+[A-Za-z0-9_.-]+|tag[ \t]+--list|worktree[ \t]+list|stash[ \t]+list)[ \t]*$/i.test(text.trimEnd())) return {};
+  // Strict source-edit pilot: Git metadata/publication is operator-owned.
+  if (/^git(?:\.exe)?[ \t]+(?:add|commit|push|switch|checkout|merge|rebase|reset|clean|restore|tag|update-ref|symbolic-ref|worktree|stash|cherry-pick|revert|am|apply|config|remote|fetch|pull|gc|prune)(?=\s|$)/i.test(text) ||
+      /^git(?:\.exe)?[ \t]+branch[ \t]+(?!--(?:show-current|list|all|remotes)(?:\s|$)|-[alr](?:\s|$))\S/i.test(text)) {
+    return deny('OITS source-edit pilot: Git mutation or synchronization requires separate operator handling.');
+  }
+  if (/^gh(?:\.exe)?[ \t]+(?:workflow[ \t]+(?:run|enable|disable)|run[ \t]+(?:rerun|cancel|delete)|release[ \t]+(?:create|edit|delete|upload)|pr[ \t]+(?:create|merge|close))(?=\s|$)/i.test(text)) {
+    return deny('OITS source-edit pilot: CI, release or publication action requires separate operator handling.');
+  }
+  // Only recognized test entry points. A wrapper, script, alias or other runner can escape detection.
+  if (!/^(?:(?:npm|pnpm|yarn|bun|cargo|go|dotnet|mvn|gradle)(?:\.cmd|\.exe)?[ \t]+(?:test|(?:run[ \t]+test(?:[:_-][\w-]+)?))(?=\s|$)|(?:pytest|ctest|vitest|jest)(?:\.exe)?(?=\s|$)|(?:node(?:\.exe)?[ \t]+--test|python(?:3|\.exe)?[ \t]+-m[ \t]+(?:pytest|unittest))(?=\s|$))/i.test(text)) return {};
+  try {
+    const s = await inspect(event, expectedRoot);
+    const p = s.profile;
+    ensure(!s.override && s.branch !== 'HEAD' && p.branchPolicy.writableBranches.includes(s.branch),
+      'Test target or instruction authority unresolved.');
+    ensure(event.permission_mode !== 'plan', 'Plan mode does not authorize tests.');
+    ensure(p.executionPolicy.tests !== 'on_hold' && !p.holds.some(h => h.blockedActions.includes('test')),
+      'Active test hold: direct test entry point denied.');
+    return context('PreToolUse', 'Recognized test command: verify explicit task authority, actual target/cwd and applicable test policy before running. No permission is granted by this notice.');
+  } catch (error) {
+    return deny('OITS Codex guard: ' + (error?.message || 'test admission failed'));
+  }
+}
+
 export async function evaluateHook(event, expectedRoot) {
+  if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'Bash') return shellTripwire(event, expectedRoot);
   // Do not inspect, classify, echo or retain the user's prompt.
   if (event?.hook_event_name === 'UserPromptSubmit') return context('UserPromptSubmit', turnCue);
   if (event?.hook_event_name !== 'SessionStart' &&

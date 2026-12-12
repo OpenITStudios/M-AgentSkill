@@ -28,6 +28,18 @@
             "statusMessage": "Checking OITS direct patch"
           }
         ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"/absolute/target/repo\"",
+            "commandWindows": "node \"C:/reviewed/M-AgentSkill/tools/codex-guard.mjs\" \"C:/target/repo\"",
+            "timeout": 15,
+            "statusMessage": "Checking OITS direct shell command"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

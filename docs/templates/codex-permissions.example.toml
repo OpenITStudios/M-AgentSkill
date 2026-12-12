@@ -1,0 +1,27 @@
+# EXAMPLE ONLY — merge into a separately reviewed, operator-controlled Codex config.
+# Beta permission profiles: do not combine with legacy sandbox_mode or --sandbox.
+# Verify effective config, exact workspace roots and platform enforcement first.
+# Observation/design: select :read-only instead of oits-source.
+# Source editing: no automatic elevation; Git metadata changes are operator-owned.
+default_permissions = "oits-source"
+approval_policy = "never"
+
+[permissions.oits-source]
+description = "OITS strict source editing pilot; operator handles Git metadata and publication."
+extends = ":workspace"
+
+[permissions.oits-source.filesystem.":workspace_roots"]
+"." = "write"
+".git" = "read"
+".agents" = "read"
+".codex" = "read"
+".agent-standard" = "read"
+"AGENTS.md" = "read"
+"AGENTS.override.md" = "read"
+"GITHUB_RULES.md" = "read"
+# Add actual nested instruction files, local protected paths and applicable
+# write/delete hold paths as concrete read-only entries after review.
+# Do not assume this example protects every project-specific path.
+
+[permissions.oits-source.network]
+enabled = false

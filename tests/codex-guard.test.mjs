@@ -24,6 +24,23 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     await mkdir(join(root, '.agent-standard/core'), { recursive: true });
     for (const path of ['AGENTS.md', 'GITHUB_RULES.md', '.agent-standard/core/INDEX.md']) await writeFile(join(root, path), 'fixture rule');
     await save();
+    const bash = command => ({ ...event(command), tool_name: 'Bash' });
+    for (const command of ['git status --short', 'git diff', 'git branch --show-current', 'git remote -v', 'git config --get remote.origin.url', 'rg "git push" README.md', 'Get-Content AGENTS.md']) {
+      assert.deepEqual(await evaluateHook(bash(command), root), {}, command);
+    }
+    for (const command of ['git push origin Local', 'git switch main', 'git commit -m fixture', 'git branch new', 'gh workflow run ci.yml', 'gh release create v1', 'npm test', 'cargo test', 'python -m pytest']) {
+      blocked(await evaluateHook(bash(command), root));
+    }
+    blocked(await evaluateHook({ ...bash('git status'), tool_input: {} }, root));
+    profile.executionPolicy.tests = 'allowed_when_available';
+    await save();
+    const testNotice = await evaluateHook(bash('npm test'), root);
+    assert.equal(testNotice.hookSpecificOutput.permissionDecision, undefined);
+    assert.match(testNotice.hookSpecificOutput.additionalContext, /No permission/);
+    profile.holds = [{ id: 'scoped-test', reason: 'fixture', paths: ['src'], blockedActions: ['test'], until: 'approval' }];
+    await save(); blocked(await evaluateHook(bash('npm test'), root));
+    profile.holds = []; profile.executionPolicy.tests = 'on_hold';
+    await save();
     assert.deepEqual(await evaluateHook(event(allowed), root), {});
     const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart' }, root);
     assert.match(start.hookSpecificOutput.additionalContext, /Read actual AGENTS.md/);
