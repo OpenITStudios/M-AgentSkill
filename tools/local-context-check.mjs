@@ -20,9 +20,10 @@ const env = {
   GIT_TERMINAL_PROMPT: '0'
 };
 
-function run(root, args, allowed = [0]) {
+function run(root, args, allowed = [0], input) {
   const child = spawnSync('git', ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', ...args], {
-    cwd: root, env, timeout: 15000, maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'pipe']
+    cwd: root, env, timeout: 15000, maxBuffer: MAX_BUFFER, input,
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
   });
   // Never echo raw command stderr, config, or possible credentials.
   if (child.error || !allowed.includes(child.status)) throw new Error('GIT_OBSERVATION_FAILED:' + args[0]);
@@ -47,11 +48,12 @@ function objectAvailable(root, sha) {
 function isAncestor(root, base, end) {
   return run(root, ['merge-base', '--is-ancestor', base, end], [0, 1]).status === 0;
 }
-function netPaths(root, base, end) {
-  // No rename heuristic: both old/new paths survive as delete/add. NUL framing
-  // preserves spaces, tabs and newlines, and invalid UTF-8 fails closed.
-  const raw = decode(run(root, ['diff', '--name-status', '-z', '--no-renames', '--no-ext-diff',
-    '--no-textconv', '--no-relative', '--ignore-submodules=none', base, end, '--']).stdout);
+// No rename heuristic: both old/new paths survive as delete/add. NUL framing
+// preserves spaces, tabs and newlines, and invalid UTF-8 fails closed.
+const pathOptions = ['--name-status', '-z', '--no-renames', '--no-ext-diff',
+  '--no-textconv', '--no-relative', '--ignore-submodules=none'];
+function parsePaths(buffer) {
+  const raw = decode(buffer);
   if (!raw) return [];
   const items = raw.split('\0');
   if (items.pop() !== '' || items.length % 2) throw new Error('INCOMPLETE_PATH_METADATA');
@@ -61,6 +63,18 @@ function netPaths(root, base, end) {
     paths.push({ status: items[i], path: items[i + 1] });
   }
   return paths;
+}
+function netPaths(root, base, end) {
+  return parsePaths(run(root, ['diff', ...pathOptions, base, end, '--']).stdout);
+}
+function historicalPaths(root, commits) {
+  if (!commits.length) return [];
+  // One bounded read-only invocation for the full validated interval.
+  // -m compares merge commits against each parent, not just their first parent.
+  const input = commits.join('\n') + '\n';
+  const entries = parsePaths(run(root, ['diff-tree', '--stdin', '-r', '-m',
+    '--root', '--no-commit-id', ...pathOptions], [0], input).stdout);
+  return [...new Set(entries.map(entry => entry.path))].sort();
 }
 
 export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
@@ -120,8 +134,22 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
           throw new Error('INCOMPLETE_COMMIT_METADATA');
         }
         const paths = netPaths(cwd, baseline, remoteHead);
-        result.inventory = { state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA', commits, netPaths: paths,
+        // Preserve confirmed metadata if the historical path scan cannot finish.
+        result.inventory = { state: 'INCOMPLETE', commits, netPaths: paths,
           historicalPathAndSemanticReview: 'REQUIRED_NOT_PERFORMED' };
+        try {
+          const touched = historicalPaths(cwd, commits);
+          const touchedSet = new Set(touched);
+          const netSet = new Set(paths.map(entry => entry.path));
+          if (paths.some(entry => !touchedSet.has(entry.path))) throw new Error('HISTORICAL_PATH_COVERAGE_MISMATCH');
+          Object.assign(result.inventory, {
+            state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA',
+            historicalPaths: touched,
+            historicalOnlyPaths: touched.filter(path => !netSet.has(path))
+          });
+        } catch {
+          result.inventory.reason = 'HISTORICAL_PATH_METADATA_INCOMPLETE';
+        }
       }
       if (result.inventory.state === 'INCOMPLETE') result.blockers.push('REVIEW_INTERVAL_INCOMPLETE');
     }

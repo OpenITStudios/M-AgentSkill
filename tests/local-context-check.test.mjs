@@ -41,6 +41,9 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     assert.deepEqual([...current.inventory.netPaths].sort((a, b) => a.path.localeCompare(b.path)), [
       { status: 'A', path: 'new name.txt' }, { status: 'D', path: 'old name.txt' }
     ]);
+    assert.deepEqual(current.inventory.historicalPaths, ['new name.txt', 'old name.txt', 'temporary.txt']);
+    assert.deepEqual(current.inventory.historicalOnlyPaths, ['temporary.txt']);
+    assert.deepEqual(check(latest, latest).inventory.historicalPaths, []);
     assert.equal(current.inventory.historicalPathAndSemanticReview, 'REQUIRED_NOT_PERFORMED');
     assert.equal(check(latest).inventory.state, 'NOT_REQUESTED');
     assert.ok(check(latest, base, 'Other').blockers.includes('WRONG_OR_DETACHED_BRANCH'));
@@ -62,7 +65,7 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     git('add', '--', 'new name.txt');
     await writeFile(join(root, 'new name.txt'), 'unstaged\n');
     assert.equal(check(latest, base).worktree, 'CHANGES_PRESENT');
-    assert.equal(git('status', '--short'), 'MM "new name.txt"');
+    assert.equal(git('status', '--porcelain=v1', '-z'), 'MM new name.txt\0');
     git('reset', '--hard', latest); // isolated disposable fixture only
     await writeFile(join(root, '.git', 'MERGE_HEAD'), base + '\n');
     assert.ok(check(latest).blockers.includes('GIT_OPERATION_IN_PROGRESS'));
@@ -80,6 +83,48 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     assert.equal(git('status', '--short'), '');
     git('checkout', '--detach', latest);
     assert.ok(check(latest).blockers.includes('WRONG_OR_DETACHED_BRANCH'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('historical inventory includes retained merge-only changes and transient paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'oits-context-merge-'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture',
+    '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    ...args], { cwd: root, encoding: 'utf8' }).trim();
+  const commitFile = async (name, contents) => {
+    await writeFile(join(root, name), contents);
+    git('add', '--', name);
+    git('commit', '-m', name);
+  };
+  try {
+    git('init', '-b', 'Local');
+    await commitFile('base.txt', 'base');
+    const baseline = git('rev-parse', 'HEAD');
+    git('checkout', '-b', 'side');
+    await commitFile('side.txt', 'side');
+    const side = git('rev-parse', 'HEAD');
+    git('checkout', 'Local');
+    await commitFile('local.txt', 'local');
+    git('merge', '--no-commit', '--no-ff', 'side');
+    await writeFile(join(root, 'merge-only.txt'), 'merge resolution');
+    await writeFile(join(root, 'merge-transient.txt'), 'temporary merge output');
+    git('add', '--', 'merge-only.txt', 'merge-transient.txt');
+    git('commit', '-m', 'merge with resolution');
+    const merge = git('rev-parse', 'HEAD');
+    git('rm', '--', 'merge-transient.txt');
+    git('commit', '-m', 'remove transient merge path');
+    const remoteHead = git('rev-parse', 'HEAD');
+    const result = inspectLocalContext({ root, branch: 'Local', remoteHead, baseline });
+    assert.equal(result.state, 'MATCHED_CLEAN_METADATA');
+    assert.equal(result.inventory.commits.length, 4);
+    assert.ok(result.inventory.commits.includes(side));
+    assert.ok(result.inventory.commits.includes(merge));
+    assert.ok(result.inventory.netPaths.some(entry => entry.path === 'merge-only.txt'));
+    assert.deepEqual(result.inventory.historicalPaths, ['local.txt', 'merge-only.txt', 'merge-transient.txt', 'side.txt']);
+    assert.deepEqual(result.inventory.historicalOnlyPaths, ['merge-transient.txt']);
+    assert.equal(result.semanticReview, 'NOT_PERFORMED');
+    assert.equal(git('rev-parse', 'HEAD'), remoteHead);
+    assert.equal(git('status', '--porcelain=v1'), '');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
