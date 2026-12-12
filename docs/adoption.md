@@ -26,6 +26,10 @@ Distribute `.agent-standard/core/commit-continuity-and-recovery.md` byte-identic
 
 Each repository retains its own branch, active status owner, holds, domain skills, privacy controls and native test policy. For ChatGPT recovery, start with **user topic → exact branch/HEAD → current owner/status/source → targeted history only when decisions or continuity remain uncertain → reconcile proof and permission**. When needed, expand branch-wide metadata through 30 → 50/100 and targeted older Work/path/decision evidence without cutoff. Prior Next is never a grant. No CI/cloud/localtest workaround, automatic rollout or new status database is part of adoption.
 
+## Staging destination integrity
+
+Use a fresh, operator-controlled output directory outside the canonical repository. The packager creates parent directories if needed, rechecks their resolved location and claims the final directory exclusively; a competing attempt must fail rather than share the destination. It rechecks source-file regularity before copying and retains exclusive file creation. On failure, treat any partial destination as incomplete and use a separately chosen fresh location after inspection; do not automatically delete or overwrite it. These checks are not a sandbox or protection against malicious concurrent filesystem changes. Keep the source checkout and destination under operator control.
+
 ## Live source identity versus offline fixtures
 
 For any future adoption, pin actual target branch/HEAD, then read **Get Commit** for material changed-file and parent evidence. A locally supplied JSON snapshot or format-check result alone is not source authentication. Preserve the existing status owner, authorization and the two work surfaces; do not install snapshot tools, enable CI, force tests or rewrite old project histories. For the concrete read-only source pilot see `docs/research/continuity-readonly-pilot-2026-11-13.md` in AgentSkill.

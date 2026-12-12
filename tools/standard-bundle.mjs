@@ -29,9 +29,19 @@ export async function packageBundle(rawTarget, validated) {
   preventRepoOutput(target);
   await preventRedirectedRepoOutput(target);
   ensure((await pathExists(target)) === null, 'package destination already exists (no overwrite): ' + target);
-  await mkdir(target, { recursive: true });
+  // Only parents may already exist. Claim the final directory exclusively;
+  // a concurrent packager must not join an output it did not create.
+  await mkdir(dirname(target), { recursive: true });
+  await preventRedirectedRepoOutput(target);
+  try {
+    await mkdir(target);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('package destination already exists (no overwrite): ' + target);
+    throw error;
+  }
   const files = {};
   for (const entry of validated.manifest.entries) {
+    await ensureRegularPortableFile(ROOT, entry.source);
     const bytes = await readFile(join(ROOT, entry.source));
     const dest = join(target, entry.target);
     await mkdir(dirname(dest), { recursive: true });

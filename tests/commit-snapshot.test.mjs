@@ -138,6 +138,32 @@ test('renames with missing previous path require reconciliation',()=>{
   assert.equal(actual.state,'INCOMPLETE');
   assert.ok(actual.warnings.includes('RENAME_PREVIOUS_PATH_UNRESOLVED'));
 });
+test('snapshot preserves rename and copy identities and rejects ambiguous paths',()=>{
+  for(const filename of ['', 'src//file.ts', 'src/./file.ts', 'src/../file.ts', '/file.ts', 'C:/file.ts', 'src\\file.ts', 'src/\0file.ts']) {
+    const invalid=reviewGitHubCommitSnapshot(record(criticalMessage,[{filename,status:'modified',patch:'@@ -1 +1 @@\n-a\n+b'}]));
+    assert.equal(invalid.state,'REJECTED',JSON.stringify(filename));
+    assert.ok(invalid.errors.includes('INVALID_OR_DUPLICATE_CHANGED_FILE_ENTRY'));
+  }
+  const files=[
+    {filename:'src/file..name.ts',status:'renamed',previous_filename:'src/old.ts',patch:'@@ -1 +1 @@\n-a\n+b'},
+    {filename:'src/copied.ts',status:'copied',previous_filename:'src/old.ts',patch:'@@ -1 +1 @@\n-a\n+b'}
+  ];
+  const good=reviewGitHubCommitSnapshot(record(criticalMessage,files));
+  assert.equal(good.state,'SNAPSHOT_CONSISTENT');
+  assert.deepEqual(good.changedEntries,[
+    {path:'src/file..name.ts',status:'renamed',previousPath:'src/old.ts'},
+    {path:'src/copied.ts',status:'copied',previousPath:'src/old.ts'}
+  ]);
+  for(const previous_filename of [42, '../old.ts', 'src//old.ts']) {
+    const bad=reviewGitHubCommitSnapshot(record(criticalMessage,[{...files[0],previous_filename}]));
+    assert.equal(bad.state,'REJECTED');
+    assert.ok(bad.errors.includes('INVALID_PREVIOUS_PATH_IDENTITY'));
+  }
+  const missing=reviewGitHubCommitSnapshot(record(criticalMessage,[{...files[1],previous_filename:undefined}]));
+  assert.equal(missing.state,'INCOMPLETE');
+  assert.ok(missing.warnings.includes('COPY_PREVIOUS_PATH_UNRESOLVED'));
+});
+
 test('new ordinary file is not automatically a high-risk architecture commit',()=>{
   assert.equal(hasRiskyChangedFiles([{path:'src/feature.ts',status:'added'}]),false);
   assert.equal(hasRiskyChangedFiles([{path:'.agent-standard/core/policy.md',status:'added'}]),true);

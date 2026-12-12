@@ -13,6 +13,11 @@ const SHA=/^[a-f0-9]{40}$/;
 const REPO=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const REF=/^(?!.*\.\.)(?!\/)[A-Za-z0-9._/-]{1,200}$/;
 const STATUSES=new Set(['added','modified','removed','renamed','copied','changed','unchanged']);
+// Validate portable repository-relative path identities without rejecting
+// ordinary dots inside a component. No path is opened by this assessor.
+const validPath=value=>typeof value==='string' && value.length>0 &&
+  !value.includes('\\') && !value.includes('\0') && !/^[A-Za-z]:/.test(value) &&
+  value.split('/').every(part=>part && part!=='.' && part!=='..');
 
 export function reviewGitHubCommitSnapshot(snapshot) {
   const errors=[], warnings=[];
@@ -54,17 +59,25 @@ export function reviewGitHubCommitSnapshot(snapshot) {
   }
   const seen=new Set(), paths=[], observed=[];
   for(const file of raw) {
-    if(!file || typeof file.filename!=='string' ||
-       file.filename.startsWith('/') || file.filename.includes('..') ||
+    if(!file || !validPath(file.filename) ||
        !STATUSES.has(file.status) || seen.has(file.filename)) {
       errors.push('INVALID_OR_DUPLICATE_CHANGED_FILE_ENTRY');
       continue;
     }
     seen.add(file.filename);
     paths.push(file.filename);
-    observed.push({path:file.filename,status:file.status});
-    if(file.status==='renamed' && (!file.previous_filename ||
-       file.previous_filename===file.filename)) warnings.push('RENAME_PREVIOUS_PATH_UNRESOLVED');
+    const entry={path:file.filename,status:file.status};
+    if(file.status==='renamed' || file.status==='copied') {
+      const previous=file.previous_filename;
+      if(previous===undefined || previous===null || previous==='' || previous===file.filename) {
+        warnings.push(file.status==='renamed' ? 'RENAME_PREVIOUS_PATH_UNRESOLVED' : 'COPY_PREVIOUS_PATH_UNRESOLVED');
+      } else if(!validPath(previous)) {
+        errors.push('INVALID_PREVIOUS_PATH_IDENTITY');
+      } else {
+        entry.previousPath=previous;
+      }
+    }
+    observed.push(entry);
     if(typeof file.patch!=='string') warnings.push('PATCH_UNAVAILABLE_FOR_'+file.filename);
   }
   if(raw.length>=300) warnings.push('FILE_LIST_MAY_BE_PAGINATED');
@@ -89,14 +102,14 @@ export function reviewGitHubCommitSnapshot(snapshot) {
     warnings.push('EXECUTION_RECEIPT_NOT_INSPECTED');
   }
   const state=errors.length ? 'REJECTED' :
-    warnings.some(x=>['FILE_LIST_MAY_BE_PAGINATED','EXPECTED_PARENT_NOT_SUPPLIED','RENAME_PREVIOUS_PATH_UNRESOLVED'].includes(x) || x.startsWith('PATCH_UNAVAILABLE_FOR_')) ? 'INCOMPLETE' :
+    warnings.some(x=>['FILE_LIST_MAY_BE_PAGINATED','EXPECTED_PARENT_NOT_SUPPLIED','RENAME_PREVIOUS_PATH_UNRESOLVED','COPY_PREVIOUS_PATH_UNRESOLVED'].includes(x) || x.startsWith('PATCH_UNAVAILABLE_FOR_')) ? 'INCOMPLETE' :
     'SNAPSHOT_CONSISTENT';
   return {
     state,repository:snapshot.repository,branch:snapshot.selectedBranch,
     head:branch.commit.sha,commit:commit.sha,
     parent:commit.parents?.[0]?.sha??null,
     tier:format.tier,surface:format.surface,surfaceStatus:format.surfaceStatus,
-    changedPaths:paths,changedFileCount:raw.length,
+    changedPaths:paths,changedEntries:observed,changedFileCount:raw.length,
     riskDetected:risk,errors,warnings,
     origin:'CALLER_SUPPLIED_SNAPSHOT_NOT_AUTHENTICATED',
     proof:'METADATA_ONLY_NOT_RUNTIME_OR_SOURCE_ACCEPTANCE',

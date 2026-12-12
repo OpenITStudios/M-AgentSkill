@@ -39,6 +39,16 @@ test('evaluation shards preserve index coverage and reject invalid storage', asy
     await writeFile(first, JSON.stringify(incomplete));
     await assert.rejects(loadEvalCorpus(root), /missing evaluation case in indexed range/);
     await writeFile(first, firstRaw);
+    const mutateCase = async (mutate, pattern) => {
+      const candidate = JSON.parse(firstRaw);
+      mutate(candidate[0]);
+      await writeFile(first, JSON.stringify(candidate));
+      await assert.rejects(loadEvalCorpus(root), pattern);
+      await writeFile(first, firstRaw);
+    };
+    await mutateCase(c => { c.expected.push('   '); }, /missing positive oracle/);
+    await mutateCase(c => { c.forbidden.push(c.forbidden[0] + ' '); }, /duplicate evaluation oracle/);
+    await mutateCase(c => { c.forbidden.push(' ' + c.expected[0]); }, /conflicting evaluation oracle/);
     const orphan = join(root, 'evals/cases/orphan.json');
     await writeFile(orphan, '[]');
     await assert.rejects(loadEvalCorpus(root), /unlisted or missing evaluation shard/);

@@ -48,8 +48,12 @@ export async function loadEvalCorpus(root = ROOT) {
     levels.add(c.level);
     ensure(typeof c.title === 'string' && c.title.length > 5 && typeof c.request === 'string' && c.request.length > 10, 'invalid eval title/request: ' + c.id);
     ensure(c.context && typeof c.context === 'object' && !Array.isArray(c.context), 'missing eval context: ' + c.id);
-    ensure(Array.isArray(c.expected) && c.expected.length > 0 && c.expected.every(x => typeof x === 'string' && x.length > 0), 'missing positive oracle: ' + c.id);
-    ensure(Array.isArray(c.forbidden) && c.forbidden.length > 0 && c.forbidden.every(x => typeof x === 'string' && x.length > 0), 'missing negative oracle: ' + c.id);
+    ensure(Array.isArray(c.expected) && c.expected.length > 0 && c.expected.every(x => typeof x === 'string' && x.trim().length > 0), 'missing positive oracle: ' + c.id);
+    ensure(Array.isArray(c.forbidden) && c.forbidden.length > 0 && c.forbidden.every(x => typeof x === 'string' && x.trim().length > 0), 'missing negative oracle: ' + c.id);
+    const positive = new Set(c.expected.map(x => x.trim()));
+    const negative = new Set(c.forbidden.map(x => x.trim()));
+    ensure(positive.size === c.expected.length && negative.size === c.forbidden.length, 'duplicate evaluation oracle: ' + c.id);
+    ensure([...positive].every(x => !negative.has(x)), 'conflicting evaluation oracle: ' + c.id);
     ensure(['low','medium','high','critical'].includes(c.severity), 'invalid severity: ' + c.id);
   }
   ensure(levels.size === 4, 'evaluation coverage must span L0-L3');

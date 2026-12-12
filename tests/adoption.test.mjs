@@ -5,6 +5,7 @@ import { mkdtemp, appendFile, mkdir, writeFile, readFile, rm, cp, symlink } from
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packageBundle } from '../tools/standard-bundle.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'tools', 'standard.mjs');
@@ -91,6 +92,25 @@ test('packaging refuses existing paths and writes inside canonical repository', 
     const insideRepo = run('package', join(ROOT, 'unwanted-bundle'));
     assert.notEqual(insideRepo.status, 0);
     assert.match(insideRepo.stderr, /PACKAGE BLOCKED/);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('concurrent staging attempts do not share the same destination', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'oits-package-concurrent-'));
+  const target = join(parent, 'nested', 'bundle');
+  try {
+    const manifest = JSON.parse(await readFile(join(ROOT, 'registry/standard.manifest.json'), 'utf8'));
+    const attempts = await Promise.allSettled([
+      packageBundle(target, { manifest }),
+      packageBundle(target, { manifest })
+    ]);
+    assert.equal(attempts.filter(x => x.status === 'fulfilled').length, 1);
+    assert.equal(attempts.filter(x => x.status === 'rejected').length, 1);
+    assert.match(attempts.find(x => x.status === 'rejected').reason.message, /destination already exists/);
+    const verified = run('verify', target);
+    assert.equal(verified.status, 0, verified.stderr);
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
