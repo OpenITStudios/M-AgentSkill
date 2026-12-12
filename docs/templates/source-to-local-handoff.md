@@ -14,6 +14,13 @@
 - Tests/fixtures **authored but not executed**: `<list or none>`
 - Remaining architecture blockers: `<none or explicitly list; cannot claim SOURCE_READY_FOR_LOCAL if material unresolved>`
 
+## Receiving agent — reconcile current source before continuation
+
+- Last verified reviewed baseline / relevant Work IDs and accepted decisions: `<SHA or explicit unknown; owner/source references>`
+- Current handoff end SHA and exact remote branch: `<ref and SHA>`
+- On receipt, observe the actual live remote head and local HEAD/worktree; the handoff SHA may have been superseded. Follow the core cross-surface freshness and complete scoped change review before relying on prior context. Preserve local-only work and holds; synchronize only under current explicit authority.
+- Review the full relevant interval and current affected contracts/consumers; record coverage and remaining unknowns. A handoff summary is not proof of complete review or local synchronization.
+
 ## Local validation plan — deferred
 
 - Candidate actual local host: `CLAUDE_CODE` / `CODEX_CLI` / `OPENCODE` / `NOT_SELECTED`

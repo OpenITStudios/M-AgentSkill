@@ -49,6 +49,7 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixture instructions');
     const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'startup' }, root);
     assert.match(start.hookSpecificOutput.additionalContext, /Worktree snapshot: CLEAN/);
+    assert.match(start.hookSpecificOutput.additionalContext, /live remote freshness NOT_CHECKED/);
     const digest = output => output.hookSpecificOutput.additionalContext.match(/Root authority SHA-256: ([a-f0-9]{64})/)?.[1];
     assert.ok(digest(start));
     // Independently derive the existing ordered digest from known fixture bytes.
@@ -147,6 +148,7 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(cue.hookSpecificOutput.additionalContext, /approval before taking over the desktop/);
     assert.match(start.hookSpecificOutput.additionalContext, guiRule);
     assert.match(cue.hookSpecificOutput.additionalContext, /latest received corrections before the next affected action/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /verify the live selected remote ref, local HEAD\/worktree and full relevant change coverage/);
     assert.match(cue.hookSpecificOutput.additionalContext, /interruption is not rollback/);
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
     assert.match(cue.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
