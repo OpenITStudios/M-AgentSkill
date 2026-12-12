@@ -16,6 +16,10 @@ Pin (a) standard version/SHA, (b) target repo/ref SHA, (c) host/model/version/co
 
 No live model evaluations are executed as part of this foundation.
 
+### Cross-host composed candidate
+
+For Codex, Claude Code, OpenCode and other actual authorized hosts, use the same applicable fixtures and independent acceptance criteria, not identical output text or native tool names. Compare baseline versus candidate within each host with matched model, configuration and permissions; compare across hosts only where capabilities, scope and required evidence are comparable. Separate effective instruction loading, native enforcement and agent behavior; mark unsupported comparisons NOT_COMPARABLE. Reuse existing cases for selective instruction loading (GOV-258, GOV-402–GOV-409), continuation (GOV-486–GOV-487), contract-boundary decisions (GOV-488–GOV-489), tool selection (GOV-484–GOV-485), completion and mixed blocked/feasible work (GOV-278, GOV-284–GOV-285, GOV-333, GOV-473–GOV-474). Apply Codex-specific guard/Goal cases only to their actual supported mechanisms; a host without those mechanisms is not required to implement them. Include a genuinely authorized GUI-only task where native interaction is necessary. Compare accepted outcomes, required-check regressions, human corrections and observed cost; do not infer parity from source size or shared policy. Use the existing Harness and receipt contract. PC-local pilot/localtest remain deferred; no host trials, new cases or automatic rollout.
+
 ## Find a case
 
 | Source shard | Coverage |
