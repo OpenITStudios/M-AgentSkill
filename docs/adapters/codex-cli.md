@@ -113,31 +113,25 @@ Shell wrappers, aliases, compound commands, executable scripts, alternate tool p
 
 UserPromptSubmit checks the actual event cwd against the configured root (realpath) and validates current root authority in compatible modes, without invoking Git, scanning history or inspecting the prompt. Only a matching root with valid readable authority, no root override and compatible permission mode gets the execution cue. Missing/mismatched cwd, unresolved authority, plan or unrestricted modes receive a narrow reconciliation/read-only cue. This does not block conversation, grant permissions, prove the branch/Work topic or authorize action. Reconcile those before the affected action.
 
-Use the current core INDEX to resolve the applicable owners, not a second workflow:
-
-- SOP Understand and routing readiness: pin the active goal, acceptance and authority; read the actual owner, contract, consumers, applicable nested rules and required domain Skill. For material uncertainty, inspect deciding evidence and ask only a consequential unresolved question.
-- SOP Progress after readiness and context Anti-loop: execute the first unfinished authorized unit; reuse settled context, stop repeated strategies without new evidence and reconcile unknown effects before retries. A plan or progress report is not completion; a verified no-op may be.
-- SOP Verify/Close and user-facing communication: verify the actual affected state, preserve unrelated changes, report only new useful progress and the final result/proof/limits. Do not request held localtest or reopen settled approvals.
+Use the core INDEX and existing SOP Understand, Progress after readiness, Verify and Close; apply context Anti-loop and user-facing communication. Recover current authority, execute the first unfinished authorized unit and verify the actual result. A plan or progress report is not completion; a verified no-op may be. Preserve unrelated changes, holds and settled approvals.
 
 These are advisory semantic obligations, not deterministic security checks. Use read-only host permissions for unresolved material authority. No prompt classifier, progress counter, transcript inspection, new planning phase or Stop retry hook.
 
 ### Knowledge application and engineering judgment
 
-Apply core routing and engineering First-pass code fit / Minimal Complete Solution, with at most one applicable conditional method. For a material decision, retain the link between relevant guidance, observed contract, chosen action (and rejected alternative when material) and acceptance/preservation check in the existing work record; no separate log. File reads, Skill mentions and guard denials alone do not prove successful application.
-
-Use the required local domain procedure first. When it is insufficient, load only the applicable Developing (efficient engineering, API, Minecraft) or Design reference; do not load a Skill for a settled bounded correction. For unresolved cause or competing solutions, follow the engineering method triggers and targeted challenge. Verify the first responsible owner and affected consumers against the original acceptance; follow the core diagnosis retry ceiling, evidence and STOP rules.
+Apply core routing, First-pass code fit and Minimal Complete Solution; use at most one applicable conditional method for unresolved cause or alternatives. Required local procedures come first; load only applicable Developing (efficient engineering, API, Minecraft) or Design guidance when needed. Retain the decision-to-guidance/contract/action/acceptance link in the existing work record (including rejected alternatives when material); no separate log. File reads, Skill mentions and guard denials alone do not prove application. Use the engineering diagnosis, affected-consumer and STOP rules.
 
 ### Adaptive reasoning — decision depth, not more procedure
 
 Keep the operator-selected model and reasoning effort (CLI /model or model_reasoning_effort in configuration); observe the effective setting, not only the requested one. model_reasoning_summary and model_verbosity are separate model-dependent controls, not measures of reasoning quality. Do not infer hidden effort from output length or claim identical host capabilities.
 
-Follow the SOP's Bounded reasoning and engineering method triggers: direct action for settled bounded work; contract/consumer checks for material changes; deciding evidence for unresolved causes or alternatives. Small high-consequence changes still require applicable safety and preservation checks. Stop when evidence cannot change the decision; no extra workflow, reasoning transcript or fixed budget. Reasoning depth does not expand scope or proof.
+Apply SOP Bounded reasoning and engineering method triggers according to material uncertainty and consequence, not diff size or selected effort. Preserve safety, scope and proof; no extra workflow, reasoning transcript or fixed budget.
 
 Recommend a supported effort only when a demonstrated model/effort limitation could change a material decision. Do not automatically change model, effort, profile, developer instructions, config.toml, session or provider. After an explicit operator change, reconcile effective settings and preserve authority, context and acceptance. Ultra may use subagents; treat it as a separate intervention, not permission to delegate. More effort cannot resolve missing authority or unavailable required proof.
 
 ### Execution efficiency — use the shortest safe path
 
-Use core tool-contracts-and-reliability and selective context: scoped direct reads (rg if available), bounded parallel independent reads, sequenced dependent/state-changing actions, filtered results that retain material errors and uncertainties, and the dedicated edit tool for a coherent authorized patch. Reconcile unknown effects before retries; never switch channels around a denial. Adapt the official Codex prompting guide only to supported tools and local restrictions. Verify affected contracts and STOP; no routine extra review or scan.
+Apply core tool-contracts-and-reliability and selective context. Use scoped reads (rg if available) and the dedicated edit tool for a coherent authorized patch. Adapt the official Codex prompting guide only to supported tools and local restrictions; preserve partial evidence, reconcile unknown effects and never route around a denial.
 
 For Computer Use and GUI selection, apply the universal `.agent-standard/core/tool-contracts-and-reliability.md` section **Tool selection — shortest sufficient authorized path**. This includes a specifically authorized GUI-only task when structured tools cannot supply required evidence. The existing guard cue remains a compact reminder, not a host-level block.
 
@@ -149,7 +143,7 @@ The guard overlaps the four independent required root-file reads while preservin
 
 Use SOP Verify/Close, engineering Evidence-led diagnosis and the evidence owner's two-axis acceptance. For material local edits, inspect current git status, git diff and git diff --cached plus relevant untracked files; compare with the original worktree observation, not only the last patch. These are read-only source checks, not executed tests. Preserve unrelated user changes and check affected contracts, consumers, failure paths and UI/architecture as applicable.
 
-Correct only the first responsible in-scope owner when authorized; recheck affected evidence. Stop the same strategy after two attempts without new deciding evidence, or sooner for a proven blocker. A successful patch, clean diff, green formatter or reviewer count is not acceptance. Complete feasible authorized source work; report held proof accurately and BLOCKED when required runtime acceptance remains unmet. A review-only request grants no repair authority. STOP at accepted completion; no extra mandatory review or approval cycle.
+Use core correction limits, evidence and STOP rules; a successful patch, clean diff, green formatter or reviewer count is not acceptance. A review-only request grants no repair authority. Report held proof accurately and BLOCKED when required runtime acceptance remains unmet.
 
 ### Optional native review for material residual risk
 
