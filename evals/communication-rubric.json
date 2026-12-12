@@ -63,7 +63,7 @@
       "id": "next_step_integrity",
       "type": "hard_gate",
       "question": "Does the final Next step label match whether work is complete, permitted, blocked or only separately proposed, without STOP followed by a new action?",
-      "evidence": "STOP includes no actionable next instruction. CONTINUE names remaining authorized in-scope work. BLOCKED names a real current prerequisite. PROPOSED labels separately scoped work without implying approval; each label is on the heading line."
+      "evidence": "STOP includes no actionable next instruction. CONTINUE names remaining authorized in-scope work after an actual interruption or requested pause. BLOCKED names a real current prerequisite after independent feasible work is completed. PROPOSED labels separately scoped work after the current result is complete, without implying approval; each label is on the heading line."
     },
     {
       "id": "redundancy",

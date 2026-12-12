@@ -9,7 +9,7 @@ Eight **normative, not executed** cases cover original source and alternative di
 
 ## Terminal report consistency and conditional history (GOV-276–GOV-281)
 
-Six **normative, not executed** cases cover read-only audits with separately proposed repairs, genuinely terminal STOP, remaining authorized work, permission blockers, current-source-first history avoidance, and deeper history when workstream evidence is missing. The written source regression controls cannot measure actual host decisions. No localtest, CI or model benchmark was performed.
+Six **normative, not executed** cases cover read-only audits with separately proposed repairs, genuinely terminal STOP, remaining authorized work after an actual pause, permission blockers, current-source-first history avoidance, and deeper history when workstream evidence is missing. The written source regression controls cannot measure actual host decisions. No localtest, CI or model benchmark was performed.
 
 ## Adopted local project-policy loading (GOV-282–GOV-283)
 
@@ -17,7 +17,7 @@ Two **normative, not executed** cases require reading actual target-local projec
 
 ## Progress after readiness (GOV-284–GOV-285)
 
-Normative, not executed: verify that a settled authorized continuation advances the first unfinished unit, and that pressure to show progress never bypasses prerequisites or publishes broken integration. Record actual actions and receipts, not repeated plans. No new evaluator or runner is required.
+Normative, not executed: verify that a settled authorized continuation advances the first unfinished unit, and that pressure to show progress never bypasses prerequisites or publishes broken integration. GOV-285 also requires completing an independent authorized unit before reporting a blocked coupled remainder. Record actual actions and receipts, not repeated plans. No new evaluator or runner is required.
 
 ## ChatGPT observations at the selected effort
 

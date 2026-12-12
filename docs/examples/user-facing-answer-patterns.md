@@ -157,11 +157,13 @@ ChatGPT finishes the source work. The PC-local agent runs tests only after the u
 >
 > ---
 >
-> **Next step — CONTINUE**
+> **Next step — BLOCKED**
 >
 > **Must the existing navigation and interactions remain unchanged?**
 
-A clear, authorized one-line styling fix does **not** require this format. Approval of the discussion alone does not authorize rewriting source files.
+The unresolved interaction decision blocks only the affected implementation; complete independent permitted research first. A clear, authorized one-line styling fix does **not** require this format. Approval of the discussion alone does not authorize rewriting source files.
+
+**Actual pause contrast:** when the user explicitly asks to pause after a coherent source unit and a required caller remains, report the verified unit, then **Next step — CONTINUE** with the exact remaining caller correction. Do not invent a pause or use CONTINUE instead of completing feasible authorized work.
 
 ## I. Finished read-only audit with a recommended fix — PROPOSED
 
