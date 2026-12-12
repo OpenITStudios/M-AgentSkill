@@ -15,7 +15,7 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'Repository work: recover the current topic, goal, acceptance and authority; corrections affect only named dimensions. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now, not another plan or approval request. Every next action must advance acceptance or resolve a material gap; repeat checks only when evidence changes. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible authorized work; held proof is not PASS. STOP at accepted scope. Other questions: answer directly.';
+const turnCue = 'Repository work: recover the current topic, goal, acceptance and authority; corrections affect only named dimensions. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now, not another plan or approval request. Every next action must advance acceptance or resolve a material gap; repeat checks only for a changed fact or unresolved gap. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible authorized work; held proof is not PASS. STOP at accepted scope. Historical Next is not permission. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -192,10 +192,31 @@ async function shellTripwire(event, expectedRoot) {
   }
 }
 
+// Bind the per-turn cue to its configured checkout without scanning Git history or
+// reading the prompt. Directory equality is a context hint, not branch/authority proof.
+async function promptContext(event, expectedRoot) {
+  let sameRoot = false;
+  try {
+    if (typeof event.cwd === 'string' && event.cwd.length &&
+        typeof expectedRoot === 'string' && expectedRoot.length) {
+      sameRoot = await realpath(event.cwd) === await realpath(expectedRoot);
+    }
+  } catch {
+    // An unavailable path cannot establish continuity.
+  }
+  if (!sameRoot) return context('UserPromptSubmit',
+    'OITS context: session directory is not the verified configured checkout root. For repository work, resolve the intended target, current branch and rules before acting; do not carry over write authority or bypass the guard. Other questions: answer directly.');
+  if (event.permission_mode === 'plan' || event.permission_mode === 'bypassPermissions') {
+    return context('UserPromptSubmit',
+      'OITS context: plan or unrestricted mode is not eligible for guarded edits or tests. Keep affected actions read-only; resolve the current topic, acceptance and authority, use relevant evidence and report only new results or real blockers. No automatic mode change or escalation.');
+  }
+  return context('UserPromptSubmit', turnCue);
+}
+
 export async function evaluateHook(event, expectedRoot) {
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'Bash') return shellTripwire(event, expectedRoot);
   // Do not inspect, classify, echo or retain the user's prompt.
-  if (event?.hook_event_name === 'UserPromptSubmit') return context('UserPromptSubmit', turnCue);
+  if (event?.hook_event_name === 'UserPromptSubmit') return promptContext(event, expectedRoot);
   if (event?.hook_event_name !== 'SessionStart' &&
       !(event?.hook_event_name === 'PreToolUse' && event.tool_name === 'apply_patch')) return {};
   const patch = event.hook_event_name === 'PreToolUse';

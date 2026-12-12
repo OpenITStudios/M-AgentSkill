@@ -78,16 +78,27 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     await rm(join(root, '.agents'), { recursive: true });
     await rm(join(root, 'skills'), { recursive: true });
     assert.doesNotMatch(start.hookSpecificOutput.additionalContext, /"protectedPaths"/);
-    const cue = await evaluateHook({ hook_event_name: 'UserPromptSubmit', prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
+    const cue = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode: 'default', prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
     assert.equal(cue.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
     assert.match(cue.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Report new results or real blockers, not repeated plans/);
-    assert.match(cue.hookSpecificOutput.additionalContext, /repeat checks only when evidence changes/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /repeat checks only for a changed fact or unresolved gap/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Specification and Standards/);
     assert.match(cue.hookSpecificOutput.additionalContext, /held proof is not PASS/);
     assert.match(cue.hookSpecificOutput.additionalContext, /STOP at accepted scope/);
     assert.doesNotMatch(cue.hookSpecificOutput.additionalContext, /PRIVATE_FIXTURE_MARKER/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Historical Next is not permission/);
+    for (const cwd of [join(root, '.agent-standard'), join(root, 'missing'), undefined]) {
+      const mismatch = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd, prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
+      assert.match(mismatch.hookSpecificOutput.additionalContext, /not the verified configured checkout root/);
+      assert.doesNotMatch(mismatch.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now|PRIVATE_FIXTURE_MARKER/);
+    }
+    for (const permission_mode of ['plan', 'bypassPermissions']) {
+      const restricted = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode }, root);
+      assert.match(restricted.hookSpecificOutput.additionalContext, /Keep affected actions read-only/);
+      assert.doesNotMatch(restricted.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    }
     await mkdir(join(root, 'src'), { recursive: true });
     await writeFile(join(root, 'src/AGENTS.md'), 'fixture nested rule');
     const scoped = await evaluateHook(event(allowed), root);
