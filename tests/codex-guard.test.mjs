@@ -88,7 +88,8 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(cue.hookSpecificOutput.additionalContext, /held proof is not PASS/);
     assert.match(cue.hookSpecificOutput.additionalContext, /STOP at accepted scope/);
     assert.doesNotMatch(cue.hookSpecificOutput.additionalContext, /PRIVATE_FIXTURE_MARKER/);
-    assert.match(cue.hookSpecificOutput.additionalContext, /Historical Next is not permission/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Historical Next or persistent Goal is not permission/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Do not auto-start or resume goals/);
     for (const cwd of [join(root, '.agent-standard'), join(root, 'missing'), undefined]) {
       const mismatch = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd, prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
       assert.match(mismatch.hookSpecificOutput.additionalContext, /not the verified configured checkout root/);
