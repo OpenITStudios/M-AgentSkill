@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensure, ensureRegularPortableFile, pathExists } from './standard-common.mjs';
+import { ensure, ensureRegularPortableFile, pathExists, sha256 } from './standard-common.mjs';
 import { validateProfile, validateLocalProjectPolicy } from './standard-profile.mjs';
 
 const profilePath = '.agent-standard/profile.json';
@@ -37,7 +37,7 @@ function worktreeState(root) {
 
 function recoveryCue(source) {
   if (source === 'resume' || source === 'compact' || source === 'fork') {
-    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reuse settled facts and completed checks. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary. Continue the first unfinished authorized unit, not a recap.';
+    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Recover latest user corrections, non-goals, active holds and evidence ceiling; reread lost mandatory source, not just its summary or hash. Reuse still-valid facts and completed checks. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary. Continue the first unfinished authorized unit, not a recap.';
   }
   return 'New/cleared/unknown session: do not assume the latest commit, branch name, or another session identifies the requested topic. Resolve it from the user request and available current context. For returning work with material gaps, read the existing status/source and recovery policy before any affected edit. Ask one question only if consequential ambiguity remains.';
 }
@@ -63,6 +63,45 @@ async function knowledgeCue(root, profile) {
     'Do not install or substitute an unavailable Skill automatically.';
 }
 
+// Compare actual working-tree authority bytes across observations, not cached
+// model context. No session storage; a digest is not a read/authorization receipt.
+async function readAuthority(root) {
+  const files = {};
+  for (const path of required) {
+    await ensureRegularPortableFile(root, path);
+    files[path] = await readFile(join(root, path));
+    ensure(files[path].toString('utf8').trim(), 'Required instruction file is empty: ' + path);
+  }
+  let profile;
+  try { profile = JSON.parse(files[profilePath].toString('utf8')); }
+  catch { throw new Error('Invalid JSON: ' + profilePath); }
+  validateProfile(profile);
+  await validateLocalProjectPolicy(root, profile);
+  const localPolicy = Boolean(await pathExists(join(root, policyPath)));
+  if (localPolicy) {
+    await ensureRegularPortableFile(root, policyPath);
+    files[policyPath] = await readFile(join(root, policyPath));
+    ensure(files[policyPath].toString('utf8').trim(), 'LOCAL PROJECT POLICY EMPTY: ' + policyPath);
+  }
+  const override = Boolean(await pathExists(join(root, 'AGENTS.override.md')));
+  const authorityDigest = sha256(JSON.stringify(Object.entries(files).map(([path, bytes]) => [path, sha256(bytes)])));
+  return { profile, localPolicy, override, authorityDigest };
+}
+
+function authorityCue(s) {
+  return 'Root authority SHA-256: ' + s.authorityDigest +
+    '. Compare with the last observed digest if available; changed or lost context requires rereading affected current rules before action. Equality is not proof of model loading or unchanged nested/global rules.';
+}
+
+function startupExecutionCue(s, mode) {
+  if (s.override || s.cwd !== s.root || s.branch === 'HEAD' ||
+      !s.profile.branchPolicy.writableBranches.includes(s.branch) ||
+      mode === 'plan' || mode === 'bypassPermissions') {
+    return 'Current checkout/branch, override or mode is not eligible for guarded edits. Reconcile the exact affected authority; keep affected actions read-only. No mode change or workaround.';
+  }
+  return turnCue;
+}
+
 async function inspect(event, expectedRoot) {
   ensure(typeof event.cwd === 'string' && typeof expectedRoot === 'string' && expectedRoot.length > 0,
     'Explicit project root and event cwd required.');
@@ -72,19 +111,7 @@ async function inspect(event, expectedRoot) {
   const head = git(root, 'rev-parse', '--verify', 'HEAD');
   // Detached HEAD is inspectable but never eligible for direct patches.
   const branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD');
-  const files = {};
-  for (const path of required) {
-    await ensureRegularPortableFile(root, path);
-    files[path] = await readFile(join(root, path), 'utf8');
-    ensure(files[path].trim(), 'Required instruction file is empty: ' + path);
-  }
-  const profile = JSON.parse(files[profilePath]);
-  validateProfile(profile);
-  await validateLocalProjectPolicy(root, profile);
-  const localPolicy = Boolean(await pathExists(join(root, policyPath)));
-  // Reject shadowed root at the guarded edit boundary, rather than guessing override authority.
-  const override = await pathExists(join(root, 'AGENTS.override.md'));
-  return { root, cwd, head, branch, profile, localPolicy, override: Boolean(override) };
+  return { root, cwd, head, branch, ...await readAuthority(root) };
 }
 
 function assertLiteralPath(path) {
@@ -210,7 +237,15 @@ async function promptContext(event, expectedRoot) {
     return context('UserPromptSubmit',
       'OITS context: plan or unrestricted mode is not eligible for guarded edits or tests. Keep affected actions read-only; resolve the current topic, acceptance and authority, use relevant evidence and report only new results or real blockers. No automatic mode change or escalation.');
   }
-  return context('UserPromptSubmit', turnCue);
+  try {
+    const s = await readAuthority(await realpath(expectedRoot));
+    if (s.override) return context('UserPromptSubmit',
+      'OITS context: root AGENTS.override.md requires operator review. Keep affected actions read-only; other questions: answer directly.');
+    return context('UserPromptSubmit', authorityCue(s) + '\n\n' + turnCue);
+  } catch {
+    return context('UserPromptSubmit',
+      'OITS context: required root authority could not be verified. Read-only diagnosis for affected repository work; resolve the current rules before edits or tests. Other questions: answer directly.');
+  }
 }
 
 export async function evaluateHook(event, expectedRoot) {
@@ -236,7 +271,8 @@ export async function evaluateHook(event, expectedRoot) {
         s.override ? 'Root AGENTS.override.md exists: direct patch is blocked pending operator review.' : '',
         event.permission_mode === 'bypassPermissions' ? 'Unrestricted mode is incompatible with this guarded pilot; use operator-controlled permissions before editing.' : '',
         'Worktree snapshot: ' + worktreeState(s.root) + '. Inspect actual staged/unstaged/untracked changes when relevant; never attribute existing changes to yourself or revert them without authority.',
-        turnCue,
+        authorityCue(s),
+        startupExecutionCue(s, event.permission_mode),
         recoveryCue(event.source),
         'Owners under .agent-standard/core: context-and-session-continuity.md; commit-continuity-and-recovery.md; decision-routing-and-ownership.md; engineering-and-review-methods.md. Read only applicable sections.',
         await knowledgeCue(s.root, p)

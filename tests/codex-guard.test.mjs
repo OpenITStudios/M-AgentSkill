@@ -48,6 +48,34 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixture instructions');
     const start = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'startup' }, root);
     assert.match(start.hookSpecificOutput.additionalContext, /Worktree snapshot: CLEAN/);
+    const digest = output => output.hookSpecificOutput.additionalContext.match(/Root authority SHA-256: ([a-f0-9]{64})/)?.[1];
+    assert.ok(digest(start));
+    const promptEvent = { hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode: 'default' };
+    assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
+    // Same HEAD, changed working-tree policy: detect byte drift without history or transcript access.
+    await writeFile(join(root, 'AGENTS.md'), 'fixture changed PRIVATE_RULE_MARKER');
+    const changedRule = await evaluateHook(promptEvent, root);
+    assert.ok(digest(changedRule));
+    assert.notEqual(digest(changedRule), digest(start));
+    assert.doesNotMatch(changedRule.hookSpecificOutput.additionalContext, /PRIVATE_RULE_MARKER/);
+    const compact = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'compact' }, root);
+    assert.equal(digest(compact), digest(changedRule));
+    assert.match(compact.hookSpecificOutput.additionalContext, /latest user corrections/);
+    await writeFile(join(root, 'AGENTS.md'), 'fixture rule');
+    assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
+    await writeFile(join(root, '.agent-standard/project-policy.md'), 'fixture optional local policy');
+    const withPolicy = await evaluateHook(promptEvent, root);
+    assert.ok(digest(withPolicy));
+    assert.notEqual(digest(withPolicy), digest(start));
+    await rm(join(root, '.agent-standard/project-policy.md'));
+    await rm(join(root, 'AGENTS.md'));
+    const missingRule = await evaluateHook(promptEvent, root);
+    assert.match(missingRule.hookSpecificOutput.additionalContext, /required root authority could not be verified/);
+    assert.doesNotMatch(missingRule.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    await writeFile(join(root, 'AGENTS.md'), 'fixture rule');
+    await writeFile(join(root, 'AGENTS.override.md'), 'fixture override');
+    assert.doesNotMatch((await evaluateHook(promptEvent, root)).hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    await rm(join(root, 'AGENTS.override.md'));
     assert.match(start.hookSpecificOutput.additionalContext, /do not assume the latest commit/);
     await writeFile(join(root, 'PRIVATE_FIXTURE_FILENAME.txt'), 'fixture content');
     const resumed = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'resume' }, root);
@@ -133,5 +161,8 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     blocked(await evaluateHook(event(allowed), root));
     await rm(join(root, 'AGENTS.override.md'));
     git('switch', '-c', 'Other'); blocked(await evaluateHook(event(allowed), root));
+    const wrongBranch = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'resume' }, root);
+    assert.match(wrongBranch.hookSpecificOutput.additionalContext, /not eligible for guarded edits/);
+    assert.doesNotMatch(wrongBranch.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
