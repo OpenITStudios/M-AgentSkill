@@ -122,6 +122,11 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.doesNotMatch(start.hookSpecificOutput.additionalContext, /"protectedPaths"/);
     const cue = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode: 'default', prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
     assert.equal(cue.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+    const guiRule = /Prefer sufficient authorized file, CLI, API or MCP tools/;
+    assert.match(cue.hookSpecificOutput.additionalContext, guiRule);
+    assert.match(cue.hookSpecificOutput.additionalContext, /without a practical authorized alternative/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /approval before taking over the desktop/);
+    assert.match(start.hookSpecificOutput.additionalContext, guiRule);
     assert.match(cue.hookSpecificOutput.additionalContext, /latest received corrections before the next affected action/);
     assert.match(cue.hookSpecificOutput.additionalContext, /interruption is not rollback/);
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
@@ -141,11 +146,13 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     for (const cwd of [join(root, '.agent-standard'), join(root, 'missing'), undefined]) {
       const mismatch = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd, prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
       assert.match(mismatch.hookSpecificOutput.additionalContext, /not the verified configured checkout root/);
+      assert.match(mismatch.hookSpecificOutput.additionalContext, guiRule);
       assert.doesNotMatch(mismatch.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now|PRIVATE_FIXTURE_MARKER/);
     }
     for (const permission_mode of ['plan', 'bypassPermissions']) {
       const restricted = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode }, root);
       assert.match(restricted.hookSpecificOutput.additionalContext, /Keep affected actions read-only/);
+      assert.match(restricted.hookSpecificOutput.additionalContext, guiRule);
       assert.doesNotMatch(restricted.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     }
     await mkdir(join(root, 'src'), { recursive: true });

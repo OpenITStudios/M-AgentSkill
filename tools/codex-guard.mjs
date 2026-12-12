@@ -11,8 +11,11 @@ const policyPath = '.agent-standard/project-policy.md';
 const required = ['AGENTS.md', 'GITHUB_RULES.md', profilePath, '.agent-standard/core/INDEX.md'];
 const deny = reason => ({ hookSpecificOutput: { hookEventName: 'PreToolUse',
   permissionDecision: 'deny', permissionDecisionReason: reason } });
+// GUI interaction is a last resort on every Codex task, including non-repo work.
+const computerUseCue = 'Prefer sufficient authorized file, CLI, API or MCP tools. Use Computer Use or GUI automation only for a required interaction or observation without a practical authorized alternative; obtain approval before taking over the desktop unless already specifically authorized. Never bypass denied access or held tests.';
 const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
-  hookEventName, additionalContext } });
+  hookEventName, additionalContext: ['SessionStart', 'UserPromptSubmit'].includes(hookEventName)
+    ? computerUseCue + '\n\n' + additionalContext : additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
 const turnCue = 'Repository work: recover topic, goal, acceptance and current authority. Apply latest received corrections before the next affected action; preserve unchanged decisions and reconcile unknown effects. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now; no duplicate approval. Every action advances acceptance or resolves a gap; repeat checks only for a changed fact or unresolved gap. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible work; held proof is not PASS. STOP at accepted scope. Historical Next or persistent Goal is not permission. Do not auto-start or resume goals; stop revoked or blocked actions. interruption is not rollback. Other questions: answer directly.';
