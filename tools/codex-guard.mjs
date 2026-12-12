@@ -78,12 +78,14 @@ async function knowledgeCue(root, profile) {
 // Compare actual working-tree authority bytes across observations, not cached
 // model context. No session storage; a digest is not a read/authorization receipt.
 async function readAuthority(root, includeDigest = false) {
-  const files = {};
-  for (const path of required) {
+  // Independent read-only checks may overlap; retain the declared path order
+  // for the fingerprint and require every check to succeed before admission.
+  const files = Object.fromEntries(await Promise.all(required.map(async path => {
     await ensureRegularPortableFile(root, path);
-    files[path] = await readFile(join(root, path));
-    ensure(files[path].toString('utf8').trim(), 'Required instruction file is empty: ' + path);
-  }
+    const bytes = await readFile(join(root, path));
+    ensure(bytes.toString('utf8').trim(), 'Required instruction file is empty: ' + path);
+    return [path, bytes];
+  })));
   let profile;
   try { profile = JSON.parse(files[profilePath].toString('utf8')); }
   catch { throw new Error('Invalid JSON: ' + profilePath); }
@@ -235,23 +237,26 @@ async function shellTripwire(event, expectedRoot) {
 // Bind the per-turn cue to its configured checkout without scanning Git history or
 // reading the prompt. Directory equality is a context hint, not branch/authority proof.
 async function promptContext(event, expectedRoot) {
-  let sameRoot = false;
+  let verifiedRoot;
   try {
     if (typeof event.cwd === 'string' && event.cwd.length &&
         typeof expectedRoot === 'string' && expectedRoot.length) {
-      sameRoot = await realpath(event.cwd) === await realpath(expectedRoot);
+      const cwd = await realpath(event.cwd);
+      const configuredRoot = await realpath(expectedRoot);
+      if (cwd === configuredRoot) verifiedRoot = configuredRoot;
     }
   } catch {
     // An unavailable path cannot establish continuity.
   }
-  if (!sameRoot) return context('UserPromptSubmit',
+  if (!verifiedRoot) return context('UserPromptSubmit',
     'OITS context: session directory is not the verified configured checkout root. For repository work, resolve the intended target, current branch and rules before acting; do not carry over write authority or bypass the guard. Other questions: answer directly.');
   if (event.permission_mode === 'plan' || event.permission_mode === 'bypassPermissions') {
     return context('UserPromptSubmit',
       'OITS context: plan or unrestricted mode is not eligible for guarded edits or tests. Keep affected actions read-only; resolve the current topic, acceptance and authority, use relevant evidence and report only new results or real blockers. No automatic mode change or escalation.');
   }
   try {
-    const s = await readAuthority(await realpath(expectedRoot), true);
+    // Read the same canonical directory that passed the comparison.
+    const s = await readAuthority(verifiedRoot, true);
     if (s.override) return context('UserPromptSubmit',
       'OITS context: root AGENTS.override.md requires operator review. Keep affected actions read-only; other questions: answer directly.');
     return context('UserPromptSubmit', [authorityCue(s), turnCue, hostAdapterCue(s.profile)].join('\n\n'));

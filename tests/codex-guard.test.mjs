@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { evaluateHook } from '../tools/codex-guard.mjs';
 
 test('direct patch guard distinguishes authorized branch/path from denied conditions', async () => {
@@ -50,6 +51,16 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(start.hookSpecificOutput.additionalContext, /Worktree snapshot: CLEAN/);
     const digest = output => output.hookSpecificOutput.additionalContext.match(/Root authority SHA-256: ([a-f0-9]{64})/)?.[1];
     assert.ok(digest(start));
+    // Independently derive the existing ordered digest from known fixture bytes.
+    // Parallel read completion order must not affect the result.
+    const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+    const rootBytes = [
+      ['AGENTS.md', 'fixture rule'],
+      ['GITHUB_RULES.md', 'fixture rule'],
+      ['.agent-standard/profile.json', JSON.stringify(profile)],
+      ['.agent-standard/core/INDEX.md', 'fixture rule']
+    ];
+    assert.equal(digest(start), hash(JSON.stringify(rootBytes.map(([path, bytes]) => [path, hash(bytes)]))));
     const promptEvent = { hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode: 'default' };
     assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
     // Same HEAD, changed working-tree policy: detect byte drift without history or transcript access.
@@ -85,6 +96,14 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(missingRule.hookSpecificOutput.additionalContext, /required root authority could not be verified/);
     assert.doesNotMatch(missingRule.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     await writeFile(join(root, 'AGENTS.md'), 'fixture rule');
+    // Every required independent read remains a gate, including the last path.
+    await writeFile(join(root, '.agent-standard/core/INDEX.md'), '  ');
+    const emptyIndex = await evaluateHook(promptEvent, root);
+    assert.match(emptyIndex.hookSpecificOutput.additionalContext, /required root authority could not be verified/);
+    assert.doesNotMatch(emptyIndex.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    blocked(await evaluateHook(event(allowed), root));
+    await writeFile(join(root, '.agent-standard/core/INDEX.md'), 'fixture rule');
+    assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
     await writeFile(join(root, 'AGENTS.override.md'), 'fixture override');
     assert.doesNotMatch((await evaluateHook(promptEvent, root)).hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     await rm(join(root, 'AGENTS.override.md'));
