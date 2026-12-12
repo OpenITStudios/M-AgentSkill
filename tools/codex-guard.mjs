@@ -15,7 +15,7 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'Repository work: resolve the user goal, topic, authorized effects and acceptance before choosing a solution. A correction changes only its named dimension; a new goal does not revive old work. For continuation use current conversation, existing status/source and relevant decisions, not newest commit or memory alone. If context is intact, resume the first unfinished authorized unit without replanning; otherwise follow the recovery policy. Read applicable rules, first responsible owner and affected consumers before edits. Discussion/design is read-only; distinguish a proposed cause from a requirement. Ask only one consequential question after available evidence is exhausted. Preserve architecture, UI, holds and unrelated changes. Verify actual diff and proof, complete feasible authorized work, then STOP. Old Next is not permission. Other questions: answer directly.';
+const turnCue = 'Repository work: resolve topic, goal, acceptance and authority; corrections change only named dimensions. Continue from current conversation/status/source, not newest commit or memory alone. With sufficient context resume the first unfinished authorized unit; otherwise recover. Read applicable rules, first responsible owner, contracts and consumers. Prefer sufficient local Skill, else relevant shared Skill or abstain. Material decisions: reuse before adding; apply relevant knowledge to the choice and acceptance; challenge material failure. Discussion/design stays read-only; distinguish cause hypothesis from requirement. Ask one question only for unresolved consequential ambiguity. Preserve architecture, UI, holds and unrelated edits. Verify diff/proof, finish authorized work and STOP. Historical Next is not permission. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -40,6 +40,27 @@ function recoveryCue(source) {
     return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reuse settled facts. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary.';
   }
   return 'New/cleared/unknown session: do not assume the latest commit, branch name, or another session identifies the requested topic. Resolve it from the user request and available current context. For returning work with material gaps, read the existing status/source and recovery policy before any affected edit. Ask one question only if consequential ambiguity remains.';
+}
+
+// Report expected source locations once at startup, not a Skill inventory or router.
+// A regular file's existence is not content validity, host advertisement or activation.
+async function knowledgeCue(root, profile) {
+  const canonical = ['OpenITStudios/M-AgentSkill', 'OpenITStudios/AgentSkill'].includes(profile.repository);
+  const prefix = canonical ? 'skills/core' : '.agents/skills';
+  const registry = canonical ? 'registry/methods.json' : '.agent-standard/methods.json';
+  const paths = [prefix + '/oits-developing/SKILL.md', prefix + '/oits-design/SKILL.md', registry];
+  const labels = await Promise.all(paths.map(async path => {
+    try {
+      await ensureRegularPortableFile(root, path);
+      return path + ' (present)';
+    } catch {
+      return path + ' (not verified)';
+    }
+  }));
+  return 'Knowledge source paths, not host activation: ' + labels.join('; ') +
+    '. Select only relevant owner/reference; check effective Skill identity. ' +
+    (canonical ? 'Canonical skills/core is source guidance, not native repository Skill discovery. ' : '') +
+    'Do not install or substitute an unavailable Skill automatically.';
 }
 
 async function inspect(event, expectedRoot) {
@@ -194,7 +215,8 @@ export async function evaluateHook(event, expectedRoot) {
         'Worktree snapshot: ' + worktreeState(s.root) + '. Inspect actual staged/unstaged/untracked changes when relevant; never attribute existing changes to yourself or revert them without authority.',
         turnCue,
         recoveryCue(event.source),
-        'Continuity owners: .agent-standard/core/context-and-session-continuity.md and commit-continuity-and-recovery.md; intent owner: decision-routing-and-ownership.md. Read applicable sections when needed, not all history or policy files.'
+        'Owners under .agent-standard/core: context-and-session-continuity.md; commit-continuity-and-recovery.md; decision-routing-and-ownership.md; engineering-and-review-methods.md. Read only applicable sections.',
+        await knowledgeCue(s.root, p)
       ].filter(Boolean).join('\n\n'));
     }
     ensure(!s.override, 'Root AGENTS.override.md requires operator review.');
