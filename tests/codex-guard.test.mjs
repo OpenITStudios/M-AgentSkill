@@ -36,6 +36,7 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     await save();
     const testNotice = await evaluateHook(bash('npm test'), root);
     assert.equal(testNotice.hookSpecificOutput.permissionDecision, undefined);
+    blocked(await evaluateHook({ ...bash('npm test'), permission_mode: 'bypassPermissions' }, root));
     assert.match(testNotice.hookSpecificOutput.additionalContext, /No permission/);
     profile.holds = [{ id: 'scoped-test', reason: 'fixture', paths: ['src'], blockedActions: ['test'], until: 'approval' }];
     await save(); blocked(await evaluateHook(bash('npm test'), root));
@@ -98,6 +99,13 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: protected/old.txt\n*** Move to: src/new.txt\n*** End Patch'), root));
     blocked(await evaluateHook(event('*** Begin Patch\n*** Add File: ../escape.txt\n+bad\n*** End Patch'), root));
     blocked(await evaluateHook({ ...event(allowed), permission_mode: 'plan' }, root));
+    blocked(await evaluateHook({ ...event(allowed), permission_mode: 'bypassPermissions' }, root));
+    for (const path of ['.agents/skills/example/SKILL.md', '.aws/config']) {
+      blocked(await evaluateHook(event('*** Begin Patch\n*** Add File: ' + path + '\n+fixture\n*** End Patch'), root));
+    }
+    await mkdir(join(root, 'nested/.git'), { recursive: true });
+    blocked(await evaluateHook(event('*** Begin Patch\n*** Add File: nested/src.txt\n+fixture\n*** End Patch'), root));
+    await rm(join(root, 'nested'), { recursive: true });
     blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: .agent-standard/profile.json\n@@\n-old\n+new\n*** End Patch'), root));
     blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: src/ok.txt\n *** Update File: protected/old.txt\n*** End Patch'), root));
     profile.holds = [{ id: 'freeze', reason: 'fixture', paths: [], blockedActions: ['write'], until: 'approval' }];

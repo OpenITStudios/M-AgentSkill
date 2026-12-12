@@ -15,12 +15,12 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'Repository work: resolve topic, goal, acceptance and authority; corrections change only named dimensions. Continue from current conversation/status/source, not newest commit or memory alone. With sufficient context resume the first unfinished authorized unit; otherwise recover. Read applicable rules, first responsible owner, contracts and consumers. Prefer sufficient local Skill, else relevant shared Skill or abstain. Material decisions: reuse before adding; apply relevant knowledge to the choice and acceptance; challenge material failure. Discussion/design stays read-only; distinguish cause hypothesis from requirement. Ask one question only for unresolved consequential ambiguity. Preserve architecture, UI, holds and unrelated edits. Verify actual changes against Specification and Standards; correct only required defects with evidence, never weaken checks. Finish feasible authorized work; held proof is not PASS. STOP at accepted scope. Historical Next is not permission. Other questions: answer directly.';
+const turnCue = 'Repository work: keep current topic, goal, acceptance and authority; corrections change only affected dimensions. Resume the first unfinished authorized unit, not newest history. Read applicable rules, first responsible owner, contracts and consumers; apply relevant Skill or abstain. Discussion is read-only. Prefer reuse, challenge material failures, preserve architecture/UI/holds and unrelated edits. Verify Specification and Standards; correct only required defects with evidence. Finish feasible work; held proof is not PASS. STOP at accepted scope. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
   env.GIT_OPTIONAL_LOCKS = '0';
-  return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout: 3000,
+  return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], { cwd, env, encoding: 'utf8', timeout: 3000,
     stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
@@ -147,6 +147,7 @@ async function scopedInstructions(root, targets) {
       const state = await pathExists(join(root, dir));
       if (!state) break;
       ensure(state.isDirectory() && !state.isSymbolicLink(), 'Invalid patch ancestor; operator review required.');
+      ensure(!(await pathExists(join(root, dir, '.git'))), 'Nested Git checkout; separate operator review required.');
       const override = dir + '/AGENTS.override.md';
       ensure(!(await pathExists(join(root, override))), 'Nested AGENTS.override.md requires operator review: ' + override);
       const rule = dir + '/AGENTS.md';
@@ -182,7 +183,7 @@ async function shellTripwire(event, expectedRoot) {
     const p = s.profile;
     ensure(!s.override && s.branch !== 'HEAD' && p.branchPolicy.writableBranches.includes(s.branch),
       'Test target or instruction authority unresolved.');
-    ensure(event.permission_mode !== 'plan', 'Plan mode does not authorize tests.');
+    ensure(event.permission_mode !== 'plan' && event.permission_mode !== 'bypassPermissions', 'Plan or unrestricted mode does not authorize guarded tests.');
     ensure(p.executionPolicy.tests !== 'on_hold' && !p.holds.some(h => h.blockedActions.includes('test')),
       'Active test hold: direct test entry point denied.');
     return context('PreToolUse', 'Recognized test command: verify explicit task authority, actual target/cwd and applicable test policy before running. No permission is granted by this notice.');
@@ -212,6 +213,7 @@ export async function evaluateHook(event, expectedRoot) {
           '; active hold count=' + p.holds.length + '; protected path count=' + p.protectedPaths.length +
           '. Read actual profile for all restrictions.',
         s.override ? 'Root AGENTS.override.md exists: direct patch is blocked pending operator review.' : '',
+        event.permission_mode === 'bypassPermissions' ? 'Unrestricted mode is incompatible with this guarded pilot; use operator-controlled permissions before editing.' : '',
         'Worktree snapshot: ' + worktreeState(s.root) + '. Inspect actual staged/unstaged/untracked changes when relevant; never attribute existing changes to yourself or revert them without authority.',
         turnCue,
         recoveryCue(event.source),
@@ -221,14 +223,14 @@ export async function evaluateHook(event, expectedRoot) {
     }
     ensure(!s.override, 'Root AGENTS.override.md requires operator review.');
     ensure(s.branch !== 'HEAD' && p.branchPolicy.writableBranches.includes(s.branch), 'Current branch is not writable.');
-    ensure(event.permission_mode !== 'plan', 'Plan mode is read-only.');
+    ensure(event.permission_mode !== 'plan' && event.permission_mode !== 'bypassPermissions', 'Plan or unrestricted mode does not authorize guarded patches.');
     // Cwd in the hook payload is the session cwd; do not guess nested patch bases.
     ensure(s.cwd === s.root, 'Guarded direct patches require a session opened at the configured repository root.');
     const targets = await patchTargets(event.tool_input?.command, s.root);
     const protectedPaths = p.protectedPaths.map(assertLiteralPath);
     for (const target of targets) {
       // The model may not modify the controls that determine its own admission.
-      ensure(!target.key.split('/').some(part => ['.git', '.codex', '.agent-standard', 'agents.md', 'agents.override.md', 'github_rules.md'].includes(part)),
+      ensure(!target.key.split('/').some(part => ['.git', '.agents', '.aws', '.codex', '.agent-standard', 'agents.md', 'agents.override.md', 'github_rules.md'].includes(part)),
         'Instruction/control path: separate operator review required.');
       ensure(!protectedPaths.some(path => intersects(path, target.key)), 'Protected path: direct patch denied.');
       for (const hold of p.holds) {
@@ -258,8 +260,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     event = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     process.stdout.write(JSON.stringify(await evaluateHook(event, process.argv[2])) + '\n');
   } catch {
-    // An invalid payload
-    // cannot reliably identify the event; the host may fail open. Do not claim coverage.
+    // Invalid input cannot reliably identify the event; exit 2 blocks supported
+    // PreToolUse calls, but other failures or unsupported paths may fail open.
     process.stderr.write('OITS Codex guard: invalid hook input or handler failure.\n');
     process.exitCode = 2;
   }

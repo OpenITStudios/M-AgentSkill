@@ -1,9 +1,10 @@
 # EXAMPLE ONLY — merge into a separately reviewed, operator-controlled Codex config.
 # Beta permission profiles: do not combine with legacy sandbox_mode or --sandbox.
 # Verify effective config, exact workspace roots and platform enforcement first.
-# Observation/design: select :read-only instead of oits-source.
-# Source editing: no automatic elevation; Git metadata changes are operator-owned.
-default_permissions = "oits-source"
+# Safe default: observation/design stays read-only.
+# Select oits-source explicitly only for an authorized, verified editing session.
+# No automatic elevation; Git metadata changes are operator-owned in the strict pilot.
+default_permissions = ":read-only"
 approval_policy = "never"
 
 [permissions.oits-source]
