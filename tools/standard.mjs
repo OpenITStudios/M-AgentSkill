@@ -590,6 +590,9 @@ async function validateCanonical() {
   const pkg = await readJson('package.json');
   ensure(pkg.scripts && pkg.scripts['commit:check'] === 'node tools/commit-message-check.mjs', 'COMMIT CONTINUITY: offline checker not linked');
   ensure(pkg.scripts['snapshot:check'] === 'node tools/commit-snapshot-check.mjs' && pkg.scripts.test.includes('tests/commit-snapshot.test.mjs'), 'COMMIT SNAPSHOT: reference tests not registered');
+  await ensureRegularPortableFile(ROOT, 'tools/local-context-check.mjs');
+  await ensureRegularPortableFile(ROOT, 'tests/local-context-check.test.mjs');
+  ensure(pkg.scripts['context:check'] === 'node tools/local-context-check.mjs' && pkg.scripts.test.includes('tests/local-context-check.test.mjs'), 'LOCAL CONTEXT: reference command or tests not registered');
   ensure(manifest.entries.filter(e => e.kind === 'method_registry').length === 1, 'METHOD REGISTRY: exactly one portable registry is required');
   const communicationPath = '.agent-standard/core/user-facing-communication.md';
   ensure(srcSeen.has(communicationPath) && dstSeen.has(communicationPath), 'MANDATORY COMMUNICATION POLICY: distribution entry missing');

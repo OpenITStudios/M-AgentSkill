@@ -73,6 +73,8 @@ Status: SOURCE_CANDIDATE / HOST_EVAL_NOT_EXECUTED. PC-local pilot and localtest 
 | Contract-boundary diagnosis (all hosts) | GOV-488–GOV-489; reuse GOV-274, GOV-287, GOV-312–GOV-313, GOV-459 |
 | Cross-surface freshness and complete external work review (all hosts) | GOV-490–GOV-493; reuse GOV-171–GOV-190, GOV-405, GOV-467, GOV-478–GOV-479 |
 
+For local-context metadata, use the authored `tests/local-context-check.test.mjs` fixture in a separately permitted environment. It contrasts matched/behind/ahead/diverged commits, dirty and wrong/detached worktrees, missing/shallow history and an interval longer than 30 commits. A matched result or complete commit/net-path inventory is not proof of remote freshness, semantic review or actual agent use. Reuse GOV-490–GOV-493 for those behavioral distinctions; no extra scenario or runner is needed.
+
 Choose one or more representative positive/negative contrasts per relevant coverage, including a legitimate edit that must not be blocked, a stale or ambiguous continuation, and an incomplete but superficially successful result. Expand only on distinct failures or uncovered requirements. Existing cases are selection material; independent evaluation uses fresh fixtures and frozen oracles. Do not feed the expected/forbidden fields to agents.
 
 ### Evidence and retention

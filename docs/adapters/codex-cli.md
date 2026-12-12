@@ -44,6 +44,8 @@ Apply the existing context-and-session-continuity and commit-continuity-and-reco
 
 The strict source-edit pilot reserves fetch and Git synchronization to the operator and disables command network. If a remote read or required objects are unavailable, use permitted source connector evidence or request the operator's bounded synchronization; do not use shell, MCP or GUI to bypass a denial. Only with separate current synchronization authority and a clean, correct checkout may the responsible operator/host fetch the selected ref and fast-forward to the verified descendant (git merge --ff-only REMOTE_SHA); verify current remote/local identities and worktree afterward. No automatic merge on divergent history, reset, stash, rebase, branch switch or publication. See https://git-scm.com/docs/git-ls-remote, https://git-scm.com/docs/git-merge and https://git-scm.com/docs/git-diff. These are command references, not executed checks.
 
+When available in a reviewed canonical checkout, the optional `tools/local-context-check.mjs` provides the same deterministic local metadata comparison without network access. Use `node tools/local-context-check.mjs CHECKOUT_ROOT BRANCH REMOTE_SHA [REVIEW_BASE_SHA]` there, after obtaining the live remote SHA separately. It does not authenticate the supplied remote SHA, determine authorization or verify semantic coverage. Use the core freshness rule and complete scoped review for those decisions. The strict pilot still reserves synchronization to the operator; do not install or invoke the helper through a denied channel.
+
 Use the existing local recovery cases:
 
 | When | Minimum action |

@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { inspectLocalContext } from '../tools/local-context-check.mjs';
+
+test('local context metadata distinguishes stale, divergent, dirty and incomplete observations', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'oits-context-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = message => {
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  const check = (remoteHead, baseline, branch = 'Local', checkout = root) =>
+    inspectLocalContext({ root: checkout, branch, remoteHead, baseline });
+  try {
+    git('init', '-b', 'Local');
+    await writeFile(join(root, 'old name.txt'), 'base\n');
+    git('add', '--', 'old name.txt');
+    const base = commit('base');
+    git('mv', 'old name.txt', 'new name.txt');
+    await writeFile(join(root, 'temporary.txt'), 'transient\n');
+    git('add', '--', 'temporary.txt');
+    const first = commit('rename and temporary file');
+    git('rm', '--', 'temporary.txt');
+    commit('remove temporary file');
+    for (let i = 0; i < 31; i++) commit('history ' + i);
+    const latest = git('rev-parse', 'HEAD');
+
+    const current = check(latest, base);
+    assert.equal(current.state, 'MATCHED_CLEAN_METADATA');
+    assert.equal(current.liveRemoteFreshness, 'NOT_CHECKED');
+    assert.equal(current.remoteEvidence, 'CALLER_SUPPLIED_SHA_NOT_AUTHENTICATED');
+    assert.equal(current.semanticReview, 'NOT_PERFORMED');
+    assert.equal(current.inventory.state, 'COMPLETE_COMMIT_AND_NET_PATH_METADATA');
+    assert.equal(current.inventory.commits.length, 33);
+    assert.ok(current.inventory.commits.includes(first));
+    assert.deepEqual([...current.inventory.netPaths].sort((a, b) => a.path.localeCompare(b.path)), [
+      { status: 'A', path: 'new name.txt' }, { status: 'D', path: 'old name.txt' }
+    ]);
+    assert.equal(current.inventory.historicalPathAndSemanticReview, 'REQUIRED_NOT_PERFORMED');
+    assert.equal(check(latest).inventory.state, 'NOT_REQUESTED');
+    assert.ok(check(latest, base, 'Other').blockers.includes('WRONG_OR_DETACHED_BRANCH'));
+    assert.equal(check(base).relation, 'AHEAD');
+    assert.equal(check('f'.repeat(40), base).relation, 'DIFFERENT_REMOTE_OBJECT_UNAVAILABLE');
+    assert.equal(check(latest, 'f'.repeat(40)).inventory.state, 'INCOMPLETE');
+    // A shallow graph must never be presented as a complete reviewed interval.
+    await writeFile(join(root, '.git', 'shallow'), latest + '\n');
+    assert.equal(check(latest, base).inventory.state, 'INCOMPLETE');
+    await rm(join(root, '.git', 'shallow'));
+
+    await writeFile(join(root, 'untracked.txt'), 'preserve');
+    const dirty = check(latest, base);
+    assert.equal(dirty.worktree, 'CHANGES_PRESENT');
+    assert.equal(dirty.state, 'RECONCILIATION_REQUIRED');
+    assert.equal(git('status', '--short'), '?? untracked.txt');
+    await rm(join(root, 'untracked.txt'));
+    await writeFile(join(root, 'new name.txt'), 'staged\n');
+    git('add', '--', 'new name.txt');
+    await writeFile(join(root, 'new name.txt'), 'unstaged\n');
+    assert.equal(check(latest, base).worktree, 'CHANGES_PRESENT');
+    assert.equal(git('status', '--short'), 'MM "new name.txt"');
+    git('reset', '--hard', latest); // isolated disposable fixture only
+    await writeFile(join(root, '.git', 'MERGE_HEAD'), base + '\n');
+    assert.ok(check(latest).blockers.includes('GIT_OPERATION_IN_PROGRESS'));
+    await rm(join(root, '.git', 'MERGE_HEAD'));
+    await mkdir(join(root, 'nested'));
+    assert.equal(check(latest, base, 'Local', join(root, 'nested')).state, 'RECONCILIATION_REQUIRED');
+
+    git('branch', 'remote-fixture', latest);
+    git('reset', '--hard', base); // isolated disposable fixture only
+    assert.equal(check(latest, base).relation, 'BEHIND');
+    const diverged = commit('local-only');
+    assert.equal(check(latest, base).relation, 'DIVERGED');
+    assert.equal(check(latest, diverged).inventory.reason, 'BASELINE_NOT_ANCESTOR_REVIEW_BOTH_HISTORIES');
+    assert.equal(git('rev-parse', 'HEAD'), diverged);
+    assert.equal(git('status', '--short'), '');
+    git('checkout', '--detach', latest);
+    assert.ok(check(latest).blockers.includes('WRONG_OR_DETACHED_BRANCH'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('invalid identity cannot be used as a Git revision expression', () => {
+  assert.throws(() => inspectLocalContext({ root: '.', branch: 'Local', remoteHead: 'HEAD~1' }), /full GitHub commit SHA/);
+});
