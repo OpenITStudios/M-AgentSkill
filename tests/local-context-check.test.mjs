@@ -172,6 +172,36 @@ test('batched metadata paths honor linked worktree and shared graph state', asyn
   } finally { await rm(parent, { recursive: true, force: true }); }
 });
 
+test('missing remote tree retains observed commits without claiming path coverage', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'oits-context-missing-tree-'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture',
+    '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'gc.auto=0', ...args], { cwd: root, encoding: 'utf8' }).trim();
+  try {
+    git('init', '-b', 'Local');
+    git('commit', '--allow-empty', '-m', 'base');
+    const baseline = git('rev-parse', 'HEAD');
+    git('checkout', '-b', 'RemoteFixture');
+    await writeFile(join(root, 'new.txt'), 'fixture');
+    git('add', 'new.txt');
+    git('commit', '-m', 'remote fixture');
+    const remoteHead = git('rev-parse', 'HEAD');
+    const tree = git('rev-parse', 'HEAD^{tree}');
+    git('checkout', 'Local');
+    // Remove only a loose object in this disposable test repository.
+    await rm(join(root, '.git', 'objects', tree.slice(0, 2), tree.slice(2)));
+    const result = inspectLocalContext({ root, branch: 'Local', remoteHead, baseline });
+    assert.equal(result.relation, 'BEHIND');
+    assert.equal(result.inventory.state, 'INCOMPLETE');
+    assert.equal(result.inventory.reason, 'NET_PATH_METADATA_INCOMPLETE');
+    assert.deepEqual(result.inventory.commits, [remoteHead]);
+    assert.equal(result.inventory.netPaths, undefined);
+    assert.ok(result.blockers.includes('REVIEW_INTERVAL_INCOMPLETE'));
+    assert.equal(result.contextReadiness, 'NOT_EVALUATED');
+    assert.equal(git('rev-parse', 'HEAD'), baseline);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('invalid identity cannot be used as a Git revision expression', () => {
   assert.throws(() => inspectLocalContext({ root: '.', branch: 'Local', remoteHead: 'HEAD~1' }), /full GitHub commit SHA/);
 });

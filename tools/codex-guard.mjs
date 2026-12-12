@@ -157,13 +157,24 @@ async function patchTargets(command, root) {
       if (action === 'Move to') ensure(operation === 'Update File' && targets.length && !targets.at(-1).deletion, 'Unexpected move header.');
       else operation = action;
       const key = assertLiteralPath(name);
-      // Reject symlinks in existing ancestors, including the target itself.
-      let cursor = root;
-      for (const part of name.split('/')) {
-        cursor = join(cursor, part);
+      // Direct-patch endpoints are files, not overlapping paths or a sequence
+      // of operations on the same path. Reject ambiguous/colliding batches.
+      ensure(!targets.some(target => intersects(target.key, key)), 'Overlapping patch endpoints require operator review.');
+      const parts = name.split('/');
+      let cursor = root, endpoint = null;
+      for (let i = 0; i < parts.length; i++) {
+        cursor = join(cursor, parts[i]);
         const state = await pathExists(cursor);
         if (!state) break;
         ensure(!state.isSymbolicLink(), 'Symlinked patch path requires operator review.');
+        if (i === parts.length - 1) endpoint = state;
+        else ensure(state.isDirectory(), 'Invalid patch ancestor; operator review required.');
+      }
+      if (action === 'Add File' || action === 'Move to') {
+        ensure(!endpoint, 'Patch destination already exists; operator review required.');
+      } else {
+        ensure(endpoint && endpoint.isFile(), 'Existing regular patch source required.');
+        ensure(endpoint.nlink === 1, 'Shared hard-linked patch source requires operator review.');
       }
       targets.push({ name, key, deletion: action === 'Delete File' });
       if (action === 'Move to') { targets.at(-2).deletion = true; operation = 'Move to'; }

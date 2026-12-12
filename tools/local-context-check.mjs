@@ -159,22 +159,31 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
         if (commits.some(sha => !SHA.test(sha)) || new Set(commits).size !== commits.length) {
           throw new Error('INCOMPLETE_COMMIT_METADATA');
         }
-        const paths = netPaths(cwd, baseline, remoteHead);
-        // Preserve confirmed metadata if the historical path scan cannot finish.
-        result.inventory = { state: 'INCOMPLETE', commits, netPaths: paths,
+        // Publish confirmed interval metadata before the next fallible read.
+        // A failed path scan cannot erase an independently observed commit list.
+        result.inventory = { state: 'INCOMPLETE', commits,
           historicalPathAndSemanticReview: 'REQUIRED_NOT_PERFORMED' };
+        let paths;
         try {
-          const touched = historicalPaths(cwd, commits);
-          const touchedSet = new Set(touched);
-          const netSet = new Set(paths.map(entry => entry.path));
-          if (paths.some(entry => !touchedSet.has(entry.path))) throw new Error('HISTORICAL_PATH_COVERAGE_MISMATCH');
-          Object.assign(result.inventory, {
-            state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA',
-            historicalPaths: touched,
-            historicalOnlyPaths: touched.filter(path => !netSet.has(path))
-          });
+          paths = netPaths(cwd, baseline, remoteHead);
+          result.inventory.netPaths = paths;
         } catch {
-          result.inventory.reason = 'HISTORICAL_PATH_METADATA_INCOMPLETE';
+          result.inventory.reason = 'NET_PATH_METADATA_INCOMPLETE';
+        }
+        if (paths !== undefined) {
+          try {
+            const touched = historicalPaths(cwd, commits);
+            const touchedSet = new Set(touched);
+            const netSet = new Set(paths.map(entry => entry.path));
+            if (paths.some(entry => !touchedSet.has(entry.path))) throw new Error('HISTORICAL_PATH_COVERAGE_MISMATCH');
+            Object.assign(result.inventory, {
+              state: 'COMPLETE_COMMIT_AND_NET_PATH_METADATA',
+              historicalPaths: touched,
+              historicalOnlyPaths: touched.filter(path => !netSet.has(path))
+            });
+          } catch {
+            result.inventory.reason = 'HISTORICAL_PATH_METADATA_INCOMPLETE';
+          }
         }
       }
       if (result.inventory.state === 'INCOMPLETE') result.blockers.push('REVIEW_INTERVAL_INCOMPLETE');

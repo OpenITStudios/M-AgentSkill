@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEvalCorpus } from '../tools/eval-corpus.mjs';
+import { ensureRegularPortableFile } from '../tools/standard-common.mjs';
 import { checkHtmlReferenceStyles, checkGoogleDocsBaseline } from '../tools/document-format-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,6 +14,21 @@ const CLI = join(ROOT, 'tools', 'standard.mjs');
 function run(...args) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 }
+
+test('portable file validation requires regular leaf and directory ancestors', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'oits-regular-file-'));
+  try {
+    await mkdir(join(root, 'dir'));
+    await writeFile(join(root, 'dir', 'file.txt'), 'fixture');
+    await ensureRegularPortableFile(root, 'dir/file.txt');
+    await assert.rejects(ensureRegularPortableFile(root, 'dir'), /NOT REGULAR FILE/);
+    await assert.rejects(ensureRegularPortableFile(root, 'dir/file.txt/child'), /NOT REGULAR FILE/);
+    if (process.platform !== 'win32') {
+      await symlink(join(root, 'dir'), join(root, 'alias'), 'dir');
+      await assert.rejects(ensureRegularPortableFile(root, 'alias/file.txt'), /SYMLINK BLOCKED/);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 let corpusPromise;
 const readCorpus = () => corpusPromise ??= loadEvalCorpus(ROOT);

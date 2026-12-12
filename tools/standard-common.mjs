@@ -28,13 +28,14 @@ export async function readJson(path, base = ROOT) {
 export async function ensureRegularPortableFile(base, name) {
   const checked = safeRelativePath(name);
   let cursor = base;
-  for (const segment of checked.split('/')) {
-    cursor = join(cursor, segment);
+  const segments = checked.split('/');
+  for (let i = 0; i < segments.length; i++) {
+    cursor = join(cursor, segments[i]);
     const state = await lstat(cursor);
     ensure(!state.isSymbolicLink(), 'SYMLINK BLOCKED: ' + checked);
+    if (i === segments.length - 1) ensure(state.isFile(), 'NOT REGULAR FILE: ' + checked);
+    else ensure(state.isDirectory(), 'NOT REGULAR FILE: ' + checked);
   }
-  const state = await lstat(cursor);
-  ensure(state.isFile(), 'NOT REGULAR FILE: ' + checked);
 }
 
 export async function pathExists(p) {

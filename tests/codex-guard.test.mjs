@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, link } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -188,7 +188,34 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     await writeFile(join(root, 'src/AGENTS.md'), '  ');
     blocked(await evaluateHook(event(allowed), root));
     await rm(join(root, 'src/AGENTS.md'));
-    blocked(await evaluateHook(event('*** Begin Patch\n*** Update File: protected/old.txt\n*** Move to: src/new.txt\n*** End Patch'), root));
+    await writeFile(join(root, 'src/existing.txt'), 'old');
+    const patch = body => event('*** Begin Patch\n' + body + '\n*** End Patch');
+    blocked(await evaluateHook(patch('*** Add File: src/existing.txt\n+replacement'), root));
+    blocked(await evaluateHook(patch('*** Update File: src/existing.txt\n*** Move to: src/existing.txt\n@@\n-old\n+new'), root));
+    await writeFile(join(root, 'src/destination.txt'), 'keep');
+    blocked(await evaluateHook(patch('*** Update File: src/existing.txt\n*** Move to: src/destination.txt\n@@\n-old\n+new'), root));
+    blocked(await evaluateHook(patch('*** Add File: src/duplicate.txt\n+x\n*** Add File: src/duplicate.txt\n+y'), root));
+    blocked(await evaluateHook(patch('*** Add File: src/conflict\n+x\n*** Add File: src/conflict/child.txt\n+y'), root));
+    blocked(await evaluateHook(patch('*** Update File: src/missing.txt\n@@\n-old\n+new'), root));
+    assert.deepEqual(await evaluateHook(patch('*** Update File: src/existing.txt\n@@\n-old\n+new'), root), {});
+    assert.deepEqual(await evaluateHook(patch('*** Update File: src/existing.txt\n*** Move to: src/fresh.txt\n@@\n-old\n+new'), root), {});
+    assert.equal(await readFile(join(root, 'src/destination.txt'), 'utf8'), 'keep');
+    // Where the fixture filesystem supports hard links, never admit a shared inode as a direct patch source.
+    let linked = false;
+    try { await link(join(root, 'src/existing.txt'), join(root, 'src/alias.txt')); linked = true; }
+    catch (error) { if (!['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EXDEV', 'ENOSYS'].includes(error.code)) throw error; }
+    if (linked) {
+      blocked(await evaluateHook(patch('*** Update File: src/alias.txt\n@@\n-old\n+new'), root));
+      await rm(join(root, 'src/alias.txt'));
+    }
+    await mkdir(join(root, 'protected'), { recursive: true });
+    await writeFile(join(root, 'protected/old.txt'), 'protected fixture');
+    blocked(await evaluateHook(patch('*** Update File: protected/old.txt\n*** Move to: src/new.txt\n@@\n-protected fixture\n+new'), root));
+    profile.holds = [{ id: 'delete-only', reason: 'fixture', paths: ['src/existing.txt'], blockedActions: ['delete'], until: 'approval' }];
+    await save();
+    assert.deepEqual(await evaluateHook(patch('*** Update File: src/existing.txt\n@@\n-old\n+new'), root), {});
+    blocked(await evaluateHook(patch('*** Update File: src/existing.txt\n*** Move to: src/fresh.txt\n@@\n-old\n+new'), root));
+    profile.holds = []; await save();
     blocked(await evaluateHook(event('*** Begin Patch\n*** Add File: ../escape.txt\n+bad\n*** End Patch'), root));
     blocked(await evaluateHook({ ...event(allowed), permission_mode: 'plan' }, root));
     blocked(await evaluateHook({ ...event(allowed), permission_mode: 'bypassPermissions' }, root));
