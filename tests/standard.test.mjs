@@ -49,6 +49,36 @@ test('local project policy source guard rejects skipping policy contents', async
   } finally { await rm(parent, { recursive: true, force: true }); }
 });
 
+test('canonical validation rejects malformed UTF-8 in portable instructions and JSON', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'oits-invalid-utf8-'));
+  const snapshot = join(parent, 'snapshot');
+  try {
+    await cp(ROOT, snapshot, { recursive: true, filter: src => !src.split(/[\\/]/).some(part => part === '.git' || part === 'node_modules') });
+    const cli = join(snapshot, 'tools/standard.mjs');
+    const reference = '.agent-standard/core/host-identification.md';
+    const refPath = join(snapshot, reference);
+    const original = await readFile(refPath);
+    await writeFile(refPath, Buffer.concat([original, Buffer.from([0xff])]));
+    const badText = spawnSync(process.execPath, [cli, 'validate'], { encoding: 'utf8' });
+    assert.notEqual(badText.status, 0);
+    assert.ok(badText.stderr.includes('Invalid UTF-8: ' + reference));
+    await writeFile(refPath, original);
+    const profile = '.agent-standard/profile.json';
+    const profilePath = join(snapshot, profile);
+    const valid = JSON.parse(await readFile(profilePath, 'utf8'));
+    // The invalid byte is inside an otherwise valid JSON string.
+    const json = JSON.stringify({ ...valid, note: 'UTF8_FIXTURE' });
+    const [prefix, suffix] = json.split('UTF8_FIXTURE');
+    await writeFile(profilePath, Buffer.concat([Buffer.from(prefix), Buffer.from([0xff]), Buffer.from(suffix)]));
+    const badJson = spawnSync(process.execPath, [cli, 'validate'], { encoding: 'utf8' });
+    assert.notEqual(badJson.status, 0);
+    assert.ok(badJson.stderr.includes('Invalid UTF-8: ' + profile));
+    await writeFile(profilePath, JSON.stringify(valid));
+    const restored = spawnSync(process.execPath, [cli, 'validate'], { encoding: 'utf8' });
+    assert.equal(restored.status, 0, restored.stderr);
+  } finally { await rm(parent, { recursive: true, force: true }); }
+});
+
 test('canonical source, skill metadata and normative cases validate', async () => {
   const corpus = await readCorpus();
   const r = run('validate');

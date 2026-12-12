@@ -29,7 +29,7 @@ export function sha256(bytes) {
 }
 
 export async function readJson(path, base = ROOT) {
-  return JSON.parse(await readFile(join(base, path), 'utf8'));
+  return JSON.parse(decodeUtf8(await readFile(join(base, path)), path));
 }
 
 export async function ensureRegularPortableFile(base, name) {

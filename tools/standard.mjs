@@ -6,7 +6,7 @@
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve, relative } from 'node:path';
-import { ROOT, ensure, safeRelativePath, readJson, ensureRegularPortableFile, requireKnownKeys, pathExists } from './standard-common.mjs';
+import { ROOT, ensure, safeRelativePath, readJson, ensureRegularPortableFile, requireKnownKeys, pathExists, decodeUtf8 } from './standard-common.mjs';
 import { PROFILE_PATH, validateProfile, validateLocalProjectPolicy } from './standard-profile.mjs';
 import { packageBundle, verifyParity } from './standard-bundle.mjs';
 import { loadEvalCorpus, compareEvalCoverage } from './eval-corpus.mjs';
@@ -14,13 +14,18 @@ import { loadEvalCorpus, compareEvalCoverage } from './eval-corpus.mjs';
 const MANIFEST_PATH = 'registry/standard.manifest.json';
 const ALLOWED_KINDS = new Set(['root', 'core', 'skill', 'skill_reference', 'adapter', 'method_registry']);
 
+async function readText(...parts) {
+  const path = join(...parts);
+  return decodeUtf8(await readFile(join(ROOT, path)), path);
+}
+
 async function ensureCompletePortableInventory(manifest) {
   const core = manifest.entries.filter(e => e.kind === 'core').map(e => e.source).sort();
   const dirents = await readdir(join(ROOT, '.agent-standard/core'), { withFileTypes: true });
   ensure(dirents.every(e => e.isFile() && e.name.endsWith('.md')), 'CORE INVENTORY: unexpected directory or non-Markdown file');
   const present = dirents.map(e => '.agent-standard/core/' + e.name).sort();
   ensure(JSON.stringify(core) === JSON.stringify(present), 'CORE INVENTORY: unlisted or missing shared module');
-  const index = await readFile(join(ROOT, '.agent-standard/core/INDEX.md'), 'utf8');
+  const index = await readText('.agent-standard/core/INDEX.md');
   for (const file of present) {
     if (file.endsWith('/INDEX.md')) continue; // The selector need not link to itself.
     ensure(index.includes(file.split('/').at(-1)), 'CORE INDEX: missing module entry ' + file);
@@ -45,7 +50,7 @@ async function ensureCompletePortableInventory(manifest) {
     const declaredRefs = manifest.entries.filter(e => e.kind === 'skill_reference' && e.source.startsWith(folder + '/')).map(e => e.source.slice(folder.length + 1)).sort();
     ensure(JSON.stringify(presentRefs) === JSON.stringify(declaredRefs), 'SKILL REFERENCES: unlisted or missing reference: ' + name);
     // Shared references use direct inline relative Markdown links, not a full Markdown parser.
-    const primary = await readFile(join(ROOT, folder, 'SKILL.md'), 'utf8');
+    const primary = await readText(folder, 'SKILL.md');
     const linkedRefs = [...new Set([...primary.matchAll(/\]\((references\/[^)\s]+)\)/g)].map(m => m[1]))].sort();
     ensure(JSON.stringify(linkedRefs) === JSON.stringify(declaredRefs), 'SKILL REFERENCES: missing or undeclared primary link: ' + name);
   }
@@ -73,7 +78,7 @@ function validateSkill(text, entry, seen) {
 
 
 async function validateActivationContracts(manifest) {
-  const routing = await readFile(join(ROOT, '.agent-standard/core/decision-routing-and-ownership.md'), 'utf8');
+  const routing = await readText('.agent-standard/core/decision-routing-and-ownership.md');
   const section = ownedMarkdownSection(routing, 'Activation decision table');
   ensure(section, 'SKILL ROUTING: missing activation decision table');
   const lines = section.split(/\r?\n/).filter(line => line.startsWith('| '));
@@ -104,18 +109,18 @@ async function validateActivationContracts(manifest) {
   }
   ensure(seen.size === expected.size, 'SKILL ROUTING: missing required route');
   ensure(selected.size === available.size, 'SKILL ROUTING: a shared Skill lacks a primary route');
-  const root = await readFile(join(ROOT, 'AGENTS.md'), 'utf8');
+  const root = await readText('AGENTS.md');
   ensure(root.includes('decision-routing-and-ownership.md') && root.includes('Abstain when no Skill adds value'),
     'SKILL ROUTING: root missing selective routing/abstention');
   for (const entry of manifest.entries.filter(e => e.kind === 'skill')) {
-    const content = await readFile(join(ROOT, entry.source), 'utf8');
+    const content = await readText(entry.source);
     const description = content.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? '';
     ensure(description.length >= 45 && description.length <= 320 &&
       /\b(use|when)\b/i.test(description) && /\b(not|skip|avoid)\b/i.test(description),
       'SKILL ROUTING: description lacks concise positive/negative conditions: ' + entry.source);
   }
   for (const name of ['codex-cli', 'claude-code', 'opencode']) {
-    const doc = await readFile(join(ROOT, 'docs/adapters/' + name + '.md'), 'utf8');
+    const doc = await readText('docs/adapters/' + name + '.md');
     ensure(doc.includes('## Skill activation evidence (real host only)') && doc.includes('NOT_VERIFIED'),
       'SKILL ROUTING: missing host activation evidence boundary: ' + name);
   }
@@ -165,7 +170,7 @@ async function validateSkillActivationPilot(evals) {
     !receipt.allowedOutcome.includes('PASS'), 'ACTIVATION PILOT: insufficient host-proof contract');
   ensure(!Object.keys(pilot).some(key => ['results','measured','passRate','trials'].includes(key)),
     'ACTIVATION PILOT: unexecuted source must not include invented results');
-  const protocol = await readFile(join(ROOT, 'evals/skill-activation-pilot.md'), 'utf8');
+  const protocol = await readText('evals/skill-activation-pilot.md');
   ensure(protocol.includes('HOST_EVAL_NOT_EXECUTED') && protocol.includes('False negative') &&
     protocol.includes('False positive') && /safety|security|integrity/i.test(protocol),
     'ACTIVATION PILOT: missing evaluation or safety protocol');
@@ -185,11 +190,11 @@ function ownedMarkdownSection(markdown, title) {
 // L0 source guard: detects specific reversed policy directives, not arbitrary Markdown meaning.
 async function validateGoalStopAndGitHubReliability() {
   const [root, sop, toolContract, evidence, continuity] = await Promise.all([
-    readFile(join(ROOT, 'AGENTS.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/execution-sop.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/tool-contracts-and-reliability.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/evidence-and-recovery.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/context-and-session-continuity.md'), 'utf8')
+    readText('AGENTS.md'),
+    readText('.agent-standard/core/execution-sop.md'),
+    readText('.agent-standard/core/tool-contracts-and-reliability.md'),
+    readText('.agent-standard/core/evidence-and-recovery.md'),
+    readText('.agent-standard/core/context-and-session-continuity.md')
   ]);
   const work = ownedMarkdownSection(root, 'Work discipline');
   const goalLine = work.split('\n').find(line => line.startsWith('- **Keep the user goal fixed:**')) || '';
@@ -222,12 +227,12 @@ async function validateGoalStopAndGitHubReliability() {
 
 async function validateResearchReadinessContracts() {
   const [root, routing, sop, evidence, brief, communication] = await Promise.all([
-    readFile(join(ROOT, 'AGENTS.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/decision-routing-and-ownership.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/execution-sop.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/evidence-and-recovery.md'), 'utf8'),
-    readFile(join(ROOT, 'skills/core/oits-developing/SKILL.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/user-facing-communication.md'), 'utf8')
+    readText('AGENTS.md'),
+    readText('.agent-standard/core/decision-routing-and-ownership.md'),
+    readText('.agent-standard/core/execution-sop.md'),
+    readText('.agent-standard/core/evidence-and-recovery.md'),
+    readText('skills/core/oits-developing/SKILL.md'),
+    readText('.agent-standard/core/user-facing-communication.md')
   ]);
   const rootRules = ownedMarkdownSection(root, 'Work discipline');
   const routeRules = ownedMarkdownSection(routing, 'Intent and research readiness — mandatory decision, conditional depth');
@@ -309,9 +314,9 @@ async function validateMethodRegistry(evals) {
     ensure(p.url === 'https://github.com/' + p.repository + '/blob/' + p.revision + '/' + p.reviewedPath, 'METHOD REGISTRY: source reference mismatch ' + p.id);
     ensure(p.copyPolicy === 'REFERENCE_PATTERN_ONLY_REVIEW_LICENSE_BEFORE_COPY', 'METHOD REGISTRY: external code/prompt copying not authorized');
   }
-  const root = await readFile(join(ROOT,'AGENTS.md'),'utf8');
+  const root = await readText('AGENTS.md');
   ensure(root.includes('.agent-standard/methods.json') && root.includes('Minimal Complete Solution'), 'METHOD REGISTRY: root is missing mandatory conditional routing');
-  const procedure = await readFile(join(ROOT,owner),'utf8');
+  const procedure = await readText(owner);
   ensure(procedure.includes('.agent-standard/methods.json') && procedure.includes('Minimal Complete Solution'), 'METHOD REGISTRY: source owner not linked');
   const firstPass = ownedMarkdownSection(procedure, 'First-pass code fit — contracts before edit');
   const correction = ownedMarkdownSection(procedure, 'Evidence-led diagnosis without excessive process');
@@ -381,8 +386,8 @@ function readmeHeadingAnchors(markdown) {
 }
 
 async function validateRepositoryReadme() {
-  const readme = await readFile(join(ROOT, 'README.md'), 'utf8');
-  const standard = await readFile(join(ROOT, 'docs/standards/repository-readme.md'), 'utf8');
+  const readme = await readText('README.md');
+  const standard = await readText('docs/standards/repository-readme.md');
   const pkg = await readJson('package.json');
   ensure(readme.startsWith('# OpenITStudios AgentSkill\n') &&
     readme.includes('## Start here') &&
@@ -430,7 +435,7 @@ async function validateRepositoryReadme() {
     ensure(state.isFile() && /\.md$/i.test(path),
       'README ANCHOR UNSUPPORTED: ' + path);
     const fragment = decodeURIComponent(encodedFragment);
-    const target = path === 'README.md' ? readme : await readFile(join(ROOT, path), 'utf8');
+    const target = path === 'README.md' ? readme : await readText(path);
     ensure(readmeHeadingAnchors(target).has(fragment),
       'README ANCHOR MISSING: ' + path + '#' + fragment);
   }
@@ -440,11 +445,11 @@ async function validateRepositoryReadme() {
 // it does not prove ChatGPT recovery behavior, persistence or model compliance.
 async function validateChatLimitRecoveryContracts() {
   const [root, context, continuity, handoff, examples] = await Promise.all([
-    readFile(join(ROOT, 'AGENTS.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/context-and-session-continuity.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/commit-continuity-and-recovery.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/handoff-and-state.md'), 'utf8'),
-    readFile(join(ROOT, 'docs/examples/commit-continuity.md'), 'utf8')
+    readText('AGENTS.md'),
+    readText('.agent-standard/core/context-and-session-continuity.md'),
+    readText('.agent-standard/core/commit-continuity-and-recovery.md'),
+    readText('.agent-standard/core/handoff-and-state.md'),
+    readText('docs/examples/commit-continuity.md')
   ]);
   const rootRules = ownedMarkdownSection(root, 'Work discipline');
   const events = ownedMarkdownSection(context, 'Event-driven checkpoints for unexpected chat limits');
@@ -489,11 +494,11 @@ async function validateChatLimitRecoveryContracts() {
 // Source-level guard only; not evidence of faster work or model compliance.
 async function validateGithubEfficiencyContracts() {
   const [root, sop, tools, github, continuity] = await Promise.all([
-    readFile(join(ROOT, 'AGENTS.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/execution-sop.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/tool-contracts-and-reliability.md'), 'utf8'),
-    readFile(join(ROOT, 'GITHUB_RULES.md'), 'utf8'),
-    readFile(join(ROOT, '.agent-standard/core/commit-continuity-and-recovery.md'), 'utf8')
+    readText('AGENTS.md'),
+    readText('.agent-standard/core/execution-sop.md'),
+    readText('.agent-standard/core/tool-contracts-and-reliability.md'),
+    readText('GITHUB_RULES.md'),
+    readText('.agent-standard/core/commit-continuity-and-recovery.md')
   ]);
   const work = ownedMarkdownSection(root, 'Work discipline');
   const workflow = ownedMarkdownSection(sop, 'Adaptive workflow — proportionate checks');
@@ -535,10 +540,11 @@ async function validateCanonical() {
     await ensureRegularPortableFile(ROOT, source);
     const bytes = await readFile(join(ROOT, source));
     ensure(bytes.length > 0, 'empty source: ' + source);
+    const content = decodeUtf8(bytes, source);
     if (entry.kind === 'skill') {
       ensure(/^skills\/core\/[a-z0-9]+(?:-[a-z0-9]+)*\/SKILL\.md$/.test(source), 'invalid skill source path');
       ensure(target === source.replace('skills/core/', '.agents/skills/'), 'skill destination mismatch');
-      validateSkill(bytes.toString('utf8'), entry, skills);
+      validateSkill(content, entry, skills);
       skillCount++;
     } else if (entry.kind === 'skill_reference') {
       ensure(/^skills\/core\/[a-z0-9]+(?:-[a-z0-9]+)*\/references\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(source), 'invalid skill reference source path');
@@ -557,9 +563,9 @@ async function validateCanonical() {
   ensure(skillCount === 2, 'exact two consolidated core skills required');
   const continuityPath = '.agent-standard/core/commit-continuity-and-recovery.md';
   ensure(srcSeen.has(continuityPath) && dstSeen.has(continuityPath), 'COMMIT CONTINUITY: portable policy missing');
-  const githubPolicy = await readFile(join(ROOT, 'GITHUB_RULES.md'), 'utf8');
-  const rootPolicy = await readFile(join(ROOT, 'AGENTS.md'), 'utf8');
-  const continuity = await readFile(join(ROOT, continuityPath), 'utf8');
+  const githubPolicy = await readText('GITHUB_RULES.md');
+  const rootPolicy = await readText('AGENTS.md');
+  const continuity = await readText(continuityPath);
   ensure(rootPolicy.includes('**Technical document gate — mandatory:** Before drafting, revising, rendering or reviewing a standalone technical document') &&
     rootPolicy.includes('.agent-standard/core/technical-documentation.md') &&
     rootPolicy.includes('compare the actual output before claiming it meets the standard') &&
@@ -574,7 +580,7 @@ async function validateCanonical() {
     githubPolicy.includes('**TRIVIAL**') && githubPolicy.includes('**CRITICAL**') &&
     rootPolicy.includes(continuityPath) &&
     continuity.startsWith('# GitHub Commit Continuity and Context Recovery'), 'COMMIT CONTINUITY: source owner/title or scoped recovery missing');
-  const checkerText = await readFile(join(ROOT,'tools/commit-message-check.mjs'),'utf8');
+  const checkerText = await readText('tools/commit-message-check.mjs');
   ensure(checkerText.includes('TRIVIAL REQUIRES DIFF') && checkerText.includes('DIFF RISK') &&
     checkerText.includes('DIFF_NOT_REVIEWED'), 'COMMIT CONTINUITY V2: source scope guards missing');
 
@@ -583,7 +589,7 @@ async function validateCanonical() {
   }
   await ensureRegularPortableFile(ROOT, 'tools/commit-message-check.mjs');
   await ensureRegularPortableFile(ROOT, 'tools/commit-snapshot-check.mjs');
-  const snapshotCheck = await readFile(join(ROOT, 'tools/commit-snapshot-check.mjs'),'utf8');
+  const snapshotCheck = await readText('tools/commit-snapshot-check.mjs');
   ensure(snapshotCheck.includes('CALLER_SUPPLIED_SNAPSHOT_NOT_AUTHENTICATED') &&
     snapshotCheck.includes('SNAPSHOT_CONSISTENT') &&
     snapshotCheck.includes('FILE_LIST_MAY_BE_PAGINATED'), 'COMMIT SNAPSHOT: insufficient source-proof caveats');
@@ -596,9 +602,9 @@ async function validateCanonical() {
   ensure(manifest.entries.filter(e => e.kind === 'method_registry').length === 1, 'METHOD REGISTRY: exactly one portable registry is required');
   const communicationPath = '.agent-standard/core/user-facing-communication.md';
   ensure(srcSeen.has(communicationPath) && dstSeen.has(communicationPath), 'MANDATORY COMMUNICATION POLICY: distribution entry missing');
-  const rootInstructions = await readFile(join(ROOT, 'AGENTS.md'), 'utf8');
+  const rootInstructions = await readText('AGENTS.md');
   ensure(rootInstructions.includes('## User-facing communication') && rootInstructions.includes(communicationPath), 'MANDATORY COMMUNICATION POLICY: root instruction missing');
-  const communication = await readFile(join(ROOT, communicationPath), 'utf8');
+  const communication = await readText(communicationPath);
   ensure(communication.includes('Answer first') && communication.includes('ASD-STE100') && communication.includes('Diagram-first'), 'MANDATORY COMMUNICATION POLICY: content incomplete');
   const sentenceRules = ownedMarkdownSection(communication, 'Sentence clarity — identify the actor and the action');
   const reportRules = ownedMarkdownSection(communication, 'Material work reports');
@@ -608,7 +614,7 @@ async function validateCanonical() {
     'COMMUNICATION STATUS: missing next-action integrity rule');
   ensure(reportRules.includes('**Never label a report STOP while assigning an actionable Next step.**'),
     'COMMUNICATION STATUS: STOP with actionable follow-up');
-  const recoveryRules = await readFile(join(ROOT, '.agent-standard/core/commit-continuity-and-recovery.md'), 'utf8');
+  const recoveryRules = await readText('.agent-standard/core/commit-continuity-and-recovery.md');
   ensure(recoveryRules.includes('**Skip history loading when current status, source and decisions already resolve the requested task.**') &&
     rootInstructions.includes('Consult history only for material gaps.'),
     'CONTEXT RECOVERY: history loading must be conditional on a material gap');

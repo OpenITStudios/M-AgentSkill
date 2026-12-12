@@ -83,6 +83,11 @@ test('one parity review reports independent drift, missing files and shadow with
     await appendFile(join(target, 'GITHUB_RULES.md'), '\nlocal-only edit\n');
     lock.files['.agent-standard/core/INDEX.md'] = 'a'.repeat(64);
     delete lock.files['.agent-standard/methods.json'];
+    const methodsPath = join(target, '.agent-standard/methods.json');
+    await appendFile(methodsPath, '\n');
+    const modifiedMethods = await readFile(methodsPath);
+    lock.files['.agent-standard/core/execution-sop.md'] = 'b'.repeat(64);
+    lock.files['.agent-standard/core/skill-authoring.md'] = 'invalid';
     await rm(join(target, '.agent-standard/core/execution-sop.md'));
     const shadow = join(target, '.claude/skills/oits-developing/SKILL.md');
     await mkdir(dirname(shadow), { recursive: true });
@@ -96,6 +101,11 @@ test('one parity review reports independent drift, missing files and shadow with
     assert.match(bad.stderr, /PARITY DRIFT: .agent-standard\/core\/INDEX.md \(LOCK_DIFFERS_FROM_CURRENT\)/);
     assert.match(bad.stderr, /TARGET MISSING: .agent-standard\/core\/execution-sop.md/);
     assert.match(bad.stderr, /LOCK DIGEST MISSING OR INVALID: .agent-standard\/methods.json/);
+    assert.match(bad.stderr, /PARITY DRIFT: .agent-standard\/methods.json \(TARGET_DIFFERS_FROM_CURRENT_LOCK_INVALID\)/);
+    assert.match(bad.stderr, /PARITY DRIFT: .agent-standard\/core\/execution-sop.md \(LOCK_DIFFERS_FROM_CURRENT_TARGET_UNAVAILABLE\)/);
+    assert.match(bad.stderr, /LOCK DIGEST MISSING OR INVALID: .agent-standard\/core\/skill-authoring.md/);
+    assert.ok(!bad.stderr.includes('PARITY DRIFT: .agent-standard/core/skill-authoring.md'));
+    assert.deepEqual(await readFile(methodsPath), modifiedMethods);
     assert.match(bad.stderr, /POTENTIAL SKILL SHADOW/);
     assert.doesNotMatch(bad.stdout, /PARITY PASS/);
     assert.equal(await readFile(lockPath, 'utf8'), before);

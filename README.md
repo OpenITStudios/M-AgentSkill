@@ -59,9 +59,9 @@ Adoption requires an independently authorized, source-pinned review of the **tar
 
 ## Verification and evidence
 
-The [AgentSkill profile](.agent-standard/profile.json) disables CI. Inspect changes as you work and group necessary tests at integration. Use a focused earlier test only when a concrete risk, known failure or explicit requirement calls for it. See the [verification policy](.agent-standard/core/execution-sop.md#verify).
+The [AgentSkill profile](.agent-standard/profile.json) disables CI and holds executable tests. PC-local pilot and validation require a separate explicit operator transition and profile reconciliation. Inspect source now; group necessary tests at authorized integration. See the [verification policy](.agent-standard/core/execution-sop.md#verify).
 
-When integration needs executable evidence, use a suitable Node.js environment. Choose the static validator or authored suites according to the evidence needed. Report the checks actually run.
+After the hold is explicitly lifted, use a suitable authorized PC-local Node.js environment for integration evidence. Choose the static validator or authored suites according to the evidence needed. Report the checks actually run.
 
 ```bash
 npm run check

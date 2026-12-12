@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -83,4 +84,52 @@ test('baseline comparison detects removed or changed records despite equal count
   const appended = structuredClone(baseline);
   appended.cases.push({ ...second, id: 'GOV-999' });
   assert.equal(compareEvalCoverage(baseline, appended).state, 'RETAINED_NORMATIVE_RECORDS');
+});
+
+test('validate baseline CLI reports actual record changes and exit status', async () => {
+  const baseline = await mkdtemp(join(tmpdir(), 'oits-eval-baseline-'));
+  try {
+    await cp(join(ROOT, 'evals'), join(baseline, 'evals'), { recursive: true });
+    const indexPath = join(baseline, 'evals/cases.json');
+    const index = JSON.parse(await readFile(indexPath, 'utf8'));
+    const shard = index.shards.at(-1);
+    const shardPath = join(baseline, 'evals', shard.path);
+    const records = JSON.parse(await readFile(shardPath, 'utf8'));
+    const run = (...args) => spawnSync(process.execPath, [join(ROOT, 'tools/standard.mjs'), 'validate', ...args], { encoding: 'utf8' });
+    const compare = () => run('--baseline', baseline);
+    const success = result => {
+      assert.equal(result.status, 0, result.stderr);
+      const marker = result.stdout.indexOf('VALIDATE PASS:');
+      assert.ok(marker >= 0, result.stdout);
+      return JSON.parse(result.stdout.slice(0, marker));
+    };
+    assert.deepEqual(success(compare()), {
+      removed: [], changed: [], added: [], state: 'RETAINED_NORMATIVE_RECORDS',
+      proof: 'NORMATIVE_RECORD_COMPARISON_ONLY'
+    });
+    const last = records.pop();
+    shard.last = records.at(-1).id;
+    await writeFile(shardPath, JSON.stringify(records));
+    await writeFile(indexPath, JSON.stringify(index));
+    assert.deepEqual(success(compare()).added, [last.id]);
+    records.push(last);
+    const nextId = 'GOV-' + String(Number(last.id.slice(4)) + 1).padStart(3, '0');
+    records.push({ ...last, id: nextId });
+    const changedId = records[0].id;
+    records[0].expected.push('baseline_cli_fixture_requirement');
+    shard.last = nextId;
+    await writeFile(shardPath, JSON.stringify(records));
+    await writeFile(indexPath, JSON.stringify(index));
+    const review = compare();
+    assert.equal(review.status, 1, review.stderr);
+    assert.match(review.stderr, /BASELINE REVIEW REQUIRED/);
+    assert.doesNotMatch(review.stdout, /VALIDATE PASS/);
+    assert.deepEqual(JSON.parse(review.stdout), {
+      removed: [nextId], changed: [changedId], added: [], state: 'REVIEW_REQUIRED',
+      proof: 'NORMATIVE_RECORD_COMPARISON_ONLY'
+    });
+    const invalid = run('--baseline');
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /validate accepts only optional --baseline/);
+  } finally { await rm(baseline, { recursive: true, force: true }); }
 });

@@ -11,7 +11,7 @@
   },
   "executionPolicy": {
     "ci": "disabled",
-    "tests": "allowed_when_available",
+    "tests": "on_hold",
     "nativeProof": "required_when_claimed"
   },
   "permissions": {
@@ -22,5 +22,5 @@
   "protectedPaths": [],
   "holds": [],
   "dataPolicy": "public-standards-only",
-  "note": "CI is disabled. Run tests at integration when needed, or earlier only for a concrete reason under the shared SOP."
+  "note": "CI is disabled. PC-local pilot and executable tests remain on hold until the operator explicitly authorizes the local-validation transition and reconciles this profile; no CI/cloud substitute."
 }

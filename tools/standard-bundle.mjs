@@ -127,16 +127,26 @@ export async function verifyParity(rawTarget, validated) {
       findings.push((error?.code === 'ENOENT' ? 'TARGET MISSING: ' : 'TARGET READ INCOMPLETE: ') + entry.target);
     }
     const declared = Object.hasOwn(lock.files, entry.target) ? lock.files[entry.target] : undefined;
-    if (typeof declared !== 'string' || !/^[0-9a-f]{64}$/.test(declared)) {
+    const validDigest = typeof declared === 'string' && /^[0-9a-f]{64}$/.test(declared);
+    if (!validDigest) {
       findings.push('LOCK DIGEST MISSING OR INVALID: ' + entry.target);
-    } else if (liveHash !== undefined && sourceHash !== undefined) {
-      if (liveHash !== sourceHash || declared !== sourceHash) {
-        const relation = liveHash === sourceHash ? 'LOCK_DIFFERS_FROM_CURRENT' :
-          liveHash === declared ? 'TARGET_MATCHES_DECLARED_LOCK_NOT_CURRENT' :
-          declared === sourceHash ? 'TARGET_DIFFERS_FROM_CURRENT_AND_LOCK' :
-          'TARGET_LOCK_CURRENT_DIFFER';
-        findings.push('PARITY DRIFT: ' + entry.target + ' (' + relation + ')');
+    }
+    if (liveHash !== undefined && sourceHash !== undefined) {
+      if (!validDigest) {
+        if (liveHash !== sourceHash) findings.push('PARITY DRIFT: ' + entry.target + ' (TARGET_DIFFERS_FROM_CURRENT_LOCK_INVALID)');
+      } else {
+        if (liveHash !== sourceHash || declared !== sourceHash) {
+          const relation = liveHash === sourceHash ? 'LOCK_DIFFERS_FROM_CURRENT' :
+            liveHash === declared ? 'TARGET_MATCHES_DECLARED_LOCK_NOT_CURRENT' :
+            declared === sourceHash ? 'TARGET_DIFFERS_FROM_CURRENT_AND_LOCK' :
+            'TARGET_LOCK_CURRENT_DIFFER';
+          findings.push('PARITY DRIFT: ' + entry.target + ' (' + relation + ')');
+        }
       }
+    } else if (validDigest && sourceHash !== undefined && declared !== sourceHash) {
+      findings.push('PARITY DRIFT: ' + entry.target + ' (LOCK_DIFFERS_FROM_CURRENT_TARGET_UNAVAILABLE)');
+    } else if (validDigest && liveHash !== undefined && liveHash !== declared) {
+      findings.push('PARITY DRIFT: ' + entry.target + ' (TARGET_DIFFERS_FROM_DECLARED_LOCK_CURRENT_UNAVAILABLE)');
     }
     if (entry.kind === 'skill') {
       const skillName = entry.target.split('/').at(-2);
