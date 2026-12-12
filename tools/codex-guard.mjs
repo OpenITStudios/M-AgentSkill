@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensure, ensureRegularPortableFile, pathExists, sha256 } from './standard-common.mjs';
+import { ensure, ensureRegularPortableFile, pathExists, sha256, decodeUtf8 } from './standard-common.mjs';
 import { validateProfile, validateLocalProjectPolicy } from './standard-profile.mjs';
 
 const profilePath = '.agent-standard/profile.json';
@@ -83,11 +83,11 @@ async function readAuthority(root, includeDigest = false) {
   const files = Object.fromEntries(await Promise.all(required.map(async path => {
     await ensureRegularPortableFile(root, path);
     const bytes = await readFile(join(root, path));
-    ensure(bytes.toString('utf8').trim(), 'Required instruction file is empty: ' + path);
+    ensure(decodeUtf8(bytes, path).trim(), 'Required instruction file is empty: ' + path);
     return [path, bytes];
   })));
   let profile;
-  try { profile = JSON.parse(files[profilePath].toString('utf8')); }
+  try { profile = JSON.parse(decodeUtf8(files[profilePath], profilePath)); }
   catch { throw new Error('Invalid JSON: ' + profilePath); }
   validateProfile(profile);
   const localPolicyBytes = await validateLocalProjectPolicy(root, profile);
@@ -105,7 +105,7 @@ async function readAuthority(root, includeDigest = false) {
 
 function authorityCue(s) {
   return 'Root authority SHA-256: ' + s.authorityDigest +
-    '. Compare the previous observation; reread changed or lost required rules. Equality does not prove loading or unchanged nested/global rules. Verify the selected branch and current authority before each affected action.';
+    '. Compare the previous observation; reread changed or lost required rules. Equality does not prove loading or unchanged nested/global rules, core owners or Skills. Verify the selected branch and current authority before each affected action.';
 }
 
 function startupExecutionCue(s, mode) {
@@ -206,7 +206,7 @@ async function scopedInstructions(root, targets) {
       const rule = dir + '/AGENTS.md';
       if (!(await pathExists(join(root, rule)))) continue;
       await ensureRegularPortableFile(root, rule);
-      ensure((await readFile(join(root, rule), 'utf8')).trim(), 'Empty scoped instruction: ' + rule);
+      ensure(decodeUtf8(await readFile(join(root, rule)), rule).trim(), 'Empty scoped instruction: ' + rule);
       rules.push(rule);
     }
   }

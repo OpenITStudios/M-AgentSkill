@@ -17,6 +17,13 @@ export function safeRelativePath(value) {
   return value;
 }
 
+// Required instruction text must decode without silent replacement of bad bytes.
+// Preserve BOM handling and exact original bytes for existing JSON/digest consumers.
+export function decodeUtf8(bytes, label) {
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { throw new Error('Invalid UTF-8: ' + label); }
+}
+
 export function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }

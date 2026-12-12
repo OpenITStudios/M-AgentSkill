@@ -105,6 +105,24 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     blocked(await evaluateHook(event(allowed), root));
     await writeFile(join(root, '.agent-standard/core/INDEX.md'), 'fixture rule');
     assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
+    // Invalid bytes must not become a readable rule through replacement decoding.
+    // Keep the same HEAD and restore the exact original bytes after each case.
+    for (const [path, bytes] of rootBytes) {
+      const malformed = path.endsWith('.json')
+        ? Buffer.concat([Buffer.from(bytes.slice(0, -1) + ',"note":"'), Buffer.from([0xff]), Buffer.from('"}')])
+        : Buffer.from([0xff]);
+      await writeFile(join(root, path), malformed);
+      const invalid = await evaluateHook(promptEvent, root);
+      assert.match(invalid.hookSpecificOutput.additionalContext, /required root authority could not be verified/);
+      assert.doesNotMatch(invalid.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+      blocked(await evaluateHook(event(allowed), root));
+      await writeFile(join(root, path), bytes);
+    }
+    await writeFile(join(root, '.agent-standard/project-policy.md'), Buffer.from([0xff]));
+    blocked(await evaluateHook(event(allowed), root));
+    assert.match((await evaluateHook(promptEvent, root)).hookSpecificOutput.additionalContext, /required root authority could not be verified/);
+    await rm(join(root, '.agent-standard/project-policy.md'));
+    assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
     await writeFile(join(root, 'AGENTS.override.md'), 'fixture override');
     assert.doesNotMatch((await evaluateHook(promptEvent, root)).hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     await rm(join(root, 'AGENTS.override.md'));
@@ -182,6 +200,10 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     const scoped = await evaluateHook(event(allowed), root);
     assert.match(scoped.hookSpecificOutput.additionalContext, /src\/AGENTS.md/);
     assert.equal(scoped.hookSpecificOutput.permissionDecision, undefined);
+    await writeFile(join(root, 'src/AGENTS.md'), Buffer.from([0xff]));
+    blocked(await evaluateHook(event(allowed), root));
+    await writeFile(join(root, 'src/AGENTS.md'), 'fixture nested rule');
+    assert.equal((await evaluateHook(event(allowed), root)).hookSpecificOutput.permissionDecision, undefined);
     await writeFile(join(root, 'src/AGENTS.override.md'), 'override fixture');
     blocked(await evaluateHook(event(allowed), root));
     await rm(join(root, 'src/AGENTS.override.md'));

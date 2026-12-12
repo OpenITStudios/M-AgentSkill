@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ensure, ensureRegularPortableFile, pathExists, requireKnownKeys } from './standard-common.mjs';
+import { ensure, ensureRegularPortableFile, pathExists, requireKnownKeys, decodeUtf8 } from './standard-common.mjs';
 
 export const PROFILE_PATH = '.agent-standard/profile.json';
 const PROJECT_POLICY_PATH = '.agent-standard/project-policy.md';
@@ -58,7 +58,7 @@ export async function validateLocalProjectPolicy(base, profile) {
   if (present === null) return null;
   await ensureRegularPortableFile(base, PROJECT_POLICY_PATH);
   const policy = await readFile(join(base, PROJECT_POLICY_PATH));
-  ensure(policy.toString('utf8').trim().length > 0, 'LOCAL PROJECT POLICY EMPTY: ' + PROJECT_POLICY_PATH);
+  ensure(decodeUtf8(policy, PROJECT_POLICY_PATH).trim().length > 0, 'LOCAL PROJECT POLICY EMPTY: ' + PROJECT_POLICY_PATH);
   // Return the actual validated bytes for consumers that need a fingerprint.
   // Existing validation-only callers can ignore the result.
   return policy;
