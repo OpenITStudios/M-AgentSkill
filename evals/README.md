@@ -66,6 +66,7 @@ Status: SOURCE_CANDIDATE / HOST_EVAL_NOT_EXECUTED. PC-local pilot and localtest 
 | Adaptive reasoning and selected effort | GOV-482–GOV-483; reuse GOV-369–GOV-372, GOV-270, GOV-274–GOV-275, GOV-302, GOV-339–GOV-343 |
 | Computer Use selection and authority | GOV-484–GOV-485 |
 | Short continuation and actual referent (also applicable to other hosts) | GOV-486–GOV-487; reuse GOV-163, GOV-258–GOV-259, GOV-284, GOV-467, GOV-473, GOV-480 |
+| Contract-boundary diagnosis (all hosts) | GOV-488–GOV-489; reuse GOV-274, GOV-287, GOV-312–GOV-313, GOV-459 |
 
 Choose one or more representative positive/negative contrasts per relevant coverage, including a legitimate edit that must not be blocked, a stale or ambiguous continuation, and an incomplete but superficially successful result. Expand only on distinct failures or uncovered requirements. Existing cases are selection material; independent evaluation uses fresh fixtures and frozen oracles. Do not feed the expected/forbidden fields to agents.
 
