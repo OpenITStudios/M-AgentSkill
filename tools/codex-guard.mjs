@@ -65,7 +65,7 @@ async function knowledgeCue(root, profile) {
 
 // Compare actual working-tree authority bytes across observations, not cached
 // model context. No session storage; a digest is not a read/authorization receipt.
-async function readAuthority(root) {
+async function readAuthority(root, includeDigest = false) {
   const files = {};
   for (const path of required) {
     await ensureRegularPortableFile(root, path);
@@ -76,15 +76,16 @@ async function readAuthority(root) {
   try { profile = JSON.parse(files[profilePath].toString('utf8')); }
   catch { throw new Error('Invalid JSON: ' + profilePath); }
   validateProfile(profile);
-  await validateLocalProjectPolicy(root, profile);
-  const localPolicy = Boolean(await pathExists(join(root, policyPath)));
-  if (localPolicy) {
-    await ensureRegularPortableFile(root, policyPath);
-    files[policyPath] = await readFile(join(root, policyPath));
-    ensure(files[policyPath].toString('utf8').trim(), 'LOCAL PROJECT POLICY EMPTY: ' + policyPath);
-  }
+  const localPolicyBytes = await validateLocalProjectPolicy(root, profile);
+  const localPolicy = localPolicyBytes !== null;
   const override = Boolean(await pathExists(join(root, 'AGENTS.override.md')));
-  const authorityDigest = sha256(JSON.stringify(Object.entries(files).map(([path, bytes]) => [path, sha256(bytes)])));
+  // Action admission still validates current bytes, but only context events
+  // consume a digest. Never cache an earlier decision or reread the policy.
+  let authorityDigest;
+  if (includeDigest) {
+    if (localPolicy) files[policyPath] = localPolicyBytes;
+    authorityDigest = sha256(JSON.stringify(Object.entries(files).map(([path, bytes]) => [path, sha256(bytes)])));
+  }
   return { profile, localPolicy, override, authorityDigest };
 }
 
@@ -111,7 +112,7 @@ async function inspect(event, expectedRoot) {
   const head = git(root, 'rev-parse', '--verify', 'HEAD');
   // Detached HEAD is inspectable but never eligible for direct patches.
   const branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD');
-  return { root, cwd, head, branch, ...await readAuthority(root) };
+  return { root, cwd, head, branch, ...await readAuthority(root, event.hook_event_name === 'SessionStart') };
 }
 
 function assertLiteralPath(path) {
@@ -238,7 +239,7 @@ async function promptContext(event, expectedRoot) {
       'OITS context: plan or unrestricted mode is not eligible for guarded edits or tests. Keep affected actions read-only; resolve the current topic, acceptance and authority, use relevant evidence and report only new results or real blockers. No automatic mode change or escalation.');
   }
   try {
-    const s = await readAuthority(await realpath(expectedRoot));
+    const s = await readAuthority(await realpath(expectedRoot), true);
     if (s.override) return context('UserPromptSubmit',
       'OITS context: root AGENTS.override.md requires operator review. Keep affected actions read-only; other questions: answer directly.');
     return context('UserPromptSubmit', authorityCue(s) + '\n\n' + turnCue);

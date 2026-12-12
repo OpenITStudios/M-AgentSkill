@@ -157,6 +157,21 @@ Use more analysis only when uncertainty, interacting dependencies, failure conse
 
 If the actual selected model/effort demonstrably cannot resolve a material decision with available evidence, identify the limitation and recommend a supported setting only if it could change the result. Do not automatically change the model, effort, profile, developer instructions, config.toml, session or provider. If the operator explicitly chooses another supported effort, preserve current authority, context and acceptance; reconcile the effective setting before interpreting later observations. Ultra may use subagents: it is a separate intervention, not a routine reasoning upgrade or permission to delegate. Keep existing ownership and delegation restrictions; no automatic activation. Additional effort cannot resolve missing authorization or unavailable required proof.
 
+### Execution efficiency — use the shortest safe path
+
+Apply the existing tool-contracts-and-reliability and selective context owners; adapt the official Codex prompting guide's tool-selection and batching patterns to the actual available tools, local restrictions and task. Do not import its model-specific tool names or assume all clients expose the same interface.
+
+| Need | Preferred action |
+| --- | --- |
+| Locate a known owner or symbol | Read the exact current owner; use scoped file/text search (for example rg when available) only for missing paths, references or affected consumers. |
+| Obtain independent required evidence | Batch bounded read-only calls using the host's supported parallel tools when useful; sequence dependent reads and all conflicting or state-changing effects. Do not create scripts or subagents just to batch reads. |
+| Tool response is long or truncated | Select relevant ranges/fields while retaining target, errors and uncertainty; expand only the missing semantic unit. Do not lower output limits globally or treat partial discovery as complete. |
+| Implement a settled change | Prefer the existing dedicated edit tool and one coherent patch within authorized scope; preserve current action gates. A denial is not a reason to switch to shell or MCP writes. |
+| Tool failure or unknown outcome | Use the existing failure classes and actual state reconciliation; retry only the unresolved eligible unit when new evidence warrants it. |
+| Required work is complete | Verify affected contracts and stop; no routine extra plan, review, full-repo scan or test cycle. |
+
+The guard reuses the local project-policy bytes returned by the existing validator rather than reading the same policy again. It computes the authority fingerprint only for startup/compaction and compatible per-turn context observations. Direct patch and recognized test admission still validate the current rules, profile, local policy, branch and applicable holds without a cached decision. This is a reduction of redundant source operations, not a measured latency or token saving. No new cache, dependency, tool router, or mandatory parallel execution.
+
 ### Self-correction and completion discipline
 
 Use SOP Verify and Close, engineering Evidence-led diagnosis, and the evidence owner's two-axis acceptance. Before reporting completion of a material edit, inspect the actual affected state instead of reviewing the plan or the last patch alone. Use current Git status, git diff and git diff --cached; inspect relevant untracked files directly and compare with the original worktree observation. These are read-only discovery and source review, not executed tests. Do not assume all uncommitted changes belong to the current agent. Include affected contracts, consumers, failure paths and preservation checks where material. Derive the expected result from the user request and authoritative contract, not the implementation's own assertions.

@@ -55,10 +55,12 @@ export async function validateLocalProjectPolicy(base, profile) {
     (profile.note ?? '').includes(PROJECT_POLICY_PATH);
   const present = await pathExists(join(base, PROJECT_POLICY_PATH));
   ensure(!required || present !== null, 'LOCAL PROJECT POLICY REQUIRED: ' + PROJECT_POLICY_PATH);
-  if (present !== null) {
-    await ensureRegularPortableFile(base, PROJECT_POLICY_PATH);
-    const policy = await readFile(join(base, PROJECT_POLICY_PATH), 'utf8');
-    ensure(policy.trim().length > 0, 'LOCAL PROJECT POLICY EMPTY: ' + PROJECT_POLICY_PATH);
-  }
+  if (present === null) return null;
+  await ensureRegularPortableFile(base, PROJECT_POLICY_PATH);
+  const policy = await readFile(join(base, PROJECT_POLICY_PATH));
+  ensure(policy.toString('utf8').trim().length > 0, 'LOCAL PROJECT POLICY EMPTY: ' + PROJECT_POLICY_PATH);
+  // Return the actual validated bytes for consumers that need a fingerprint.
+  // Existing validation-only callers can ignore the result.
+  return policy;
 }
 

@@ -67,6 +67,16 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     const withPolicy = await evaluateHook(promptEvent, root);
     assert.ok(digest(withPolicy));
     assert.notEqual(digest(withPolicy), digest(start));
+    // Fingerprint and action admission must agree on the policy just validated.
+    await writeFile(join(root, '.agent-standard/project-policy.md'), 'changed fixture local policy');
+    const changedPolicy = await evaluateHook(promptEvent, root);
+    assert.ok(digest(changedPolicy));
+    assert.notEqual(digest(changedPolicy), digest(withPolicy));
+    assert.deepEqual(await evaluateHook(event(allowed), root), {});
+    await writeFile(join(root, '.agent-standard/project-policy.md'), '  \n');
+    const invalidPolicy = await evaluateHook(promptEvent, root);
+    assert.match(invalidPolicy.hookSpecificOutput.additionalContext, /required root authority could not be verified/);
+    blocked(await evaluateHook(event(allowed), root));
     await rm(join(root, '.agent-standard/project-policy.md'));
     await rm(join(root, 'AGENTS.md'));
     const missingRule = await evaluateHook(promptEvent, root);
