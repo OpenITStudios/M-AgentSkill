@@ -9,6 +9,7 @@ A release version records a **meaningful approved milestone**, not every feature
 - Apply one workflow across agent hosts. Repository profiles govern verification, and commit environment metadata is optional. Group necessary test runs at integration. Keep host adapters focused on setup and use a concise report format for material updates.
 
 ### Changed
+- Review the composed Codex candidate: route host-specific decisions to the current adapter section, remove overlapping startup recovery/execution guidance and clarify per-action branch authority. Reuse existing evaluation contrasts for combined Goal, correction, compaction and hold behavior. No new hooks, localtest, or rollout.
 - Reduce redundant Codex guard work by reusing validated local policy bytes and computing fingerprints only on context events. Clarify bounded native tool selection, batching, result filtering and effect reconciliation; reuse existing evaluation cases and add focused guard assertions. No cache, new hook, localtest or rollout.
 - Clarify Codex adaptive reasoning within the operator-selected model/effort, separating decision depth from verbosity and delegation. Reuse existing SOP/methods and add two host-specific contrasts. No new hook, configuration change, model switch, localtest or rollout.
 - Integrate native Codex steering, queue and interruption semantics with current corrections, revoked scope and unknown-effect reconciliation. Reinforce the existing execution cue and add two mid-turn contrasts; no automatic preference change, new hook, App Server client, localtest or rollout.

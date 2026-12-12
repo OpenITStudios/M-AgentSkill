@@ -15,7 +15,7 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'Repository work: recover the current topic, goal, acceptance and authority; apply latest received corrections before the next affected action; preserve unchanged decisions and reconcile unknown effects. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now, not another plan or approval request. Every next action must advance acceptance or resolve a material gap; repeat checks only for a changed fact or unresolved gap. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible authorized work; held proof is not PASS. STOP at accepted scope. Historical Next or persistent Goal is not permission. Do not auto-start or resume goals; stop affected actions at a blocker or revoked scope; interruption is not rollback. Other questions: answer directly.';
+const turnCue = 'Repository work: recover topic, goal, acceptance and current authority. Apply latest received corrections before the next affected action; preserve unchanged decisions and reconcile unknown effects. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now; no duplicate approval. Every action advances acceptance or resolves a gap; repeat checks only for a changed fact or unresolved gap. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible work; held proof is not PASS. STOP at accepted scope. Historical Next or persistent Goal is not permission. Do not auto-start or resume goals; stop revoked or blocked actions. interruption is not rollback. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -37,15 +37,24 @@ function worktreeState(root) {
 
 function recoveryCue(source) {
   if (source === 'resume' || source === 'compact' || source === 'fork') {
-    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Recover latest user corrections, non-goals, active holds and evidence ceiling; reread lost mandatory source, not just its summary or hash. Reuse still-valid facts and completed checks. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary. Continue the first unfinished authorized unit, not a recap.';
+    return 'Resume/fork/compaction: recover Work topic, acceptance, latest user corrections, non-goals, holds, unresolved unit and proof ceiling from current conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reread lost required source, not just its hash. Reuse valid facts; use branch-scoped history only for material gaps. Never replay writes from a summary.';
   }
-  return 'New/cleared/unknown session: do not assume the latest commit, branch name, or another session identifies the requested topic. Resolve it from the user request and available current context. For returning work with material gaps, read the existing status/source and recovery policy before any affected edit. Ask one question only if consequential ambiguity remains.';
+  return 'New/cleared/unknown session: do not assume the latest commit or another session identifies the requested topic. Resolve it from the user request and current context. For missing decisions, read existing status/source and the recovery policy; ask only if consequential ambiguity remains.';
+}
+
+function canonicalLayout(profile) {
+  return ['OpenITStudios/M-AgentSkill', 'OpenITStudios/AgentSkill'].includes(profile.repository);
+}
+
+function hostAdapterCue(profile) {
+  const path = canonicalLayout(profile) ? 'docs/adapters/codex-cli.md' : '.agent-standard/adapters/codex-cli.md';
+  return 'Codex-specific controls (Goal, steering, effort, tool recovery): read only the relevant section of ' + path + ' when needed; verify it exists. No automatic activation or full adapter reload.';
 }
 
 // Report expected source locations once at startup, not a Skill inventory or router.
 // A regular file's existence is not content validity, host advertisement or activation.
 async function knowledgeCue(root, profile) {
-  const canonical = ['OpenITStudios/M-AgentSkill', 'OpenITStudios/AgentSkill'].includes(profile.repository);
+  const canonical = canonicalLayout(profile);
   const prefix = canonical ? 'skills/core' : '.agents/skills';
   const registry = canonical ? 'registry/methods.json' : '.agent-standard/methods.json';
   const paths = [prefix + '/oits-developing/SKILL.md', prefix + '/oits-design/SKILL.md', registry];
@@ -91,7 +100,7 @@ async function readAuthority(root, includeDigest = false) {
 
 function authorityCue(s) {
   return 'Root authority SHA-256: ' + s.authorityDigest +
-    '. Compare with the last observed digest if available; changed or lost context requires rereading affected current rules before action. Equality is not proof of model loading or unchanged nested/global rules.';
+    '. Compare the previous observation; reread changed or lost required rules. Equality does not prove loading or unchanged nested/global rules. Verify the selected branch and current authority before each affected action.';
 }
 
 function startupExecutionCue(s, mode) {
@@ -242,7 +251,7 @@ async function promptContext(event, expectedRoot) {
     const s = await readAuthority(await realpath(expectedRoot), true);
     if (s.override) return context('UserPromptSubmit',
       'OITS context: root AGENTS.override.md requires operator review. Keep affected actions read-only; other questions: answer directly.');
-    return context('UserPromptSubmit', authorityCue(s) + '\n\n' + turnCue);
+    return context('UserPromptSubmit', [authorityCue(s), turnCue, hostAdapterCue(s.profile)].join('\n\n'));
   } catch {
     return context('UserPromptSubmit',
       'OITS context: required root authority could not be verified. Read-only diagnosis for affected repository work; resolve the current rules before edits or tests. Other questions: answer directly.');
@@ -275,7 +284,7 @@ export async function evaluateHook(event, expectedRoot) {
         authorityCue(s),
         startupExecutionCue(s, event.permission_mode),
         recoveryCue(event.source),
-        'Owners under .agent-standard/core: context-and-session-continuity.md; commit-continuity-and-recovery.md; decision-routing-and-ownership.md; engineering-and-review-methods.md. Read only applicable sections.',
+        hostAdapterCue(p),
         await knowledgeCue(s.root, p)
       ].filter(Boolean).join('\n\n'));
     }

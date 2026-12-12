@@ -61,6 +61,8 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     const compact = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'compact' }, root);
     assert.equal(digest(compact), digest(changedRule));
     assert.match(compact.hookSpecificOutput.additionalContext, /latest user corrections/);
+    assert.match(compact.hookSpecificOutput.additionalContext, /first unfinished authorized unit/);
+    assert.match(compact.hookSpecificOutput.additionalContext, /\.agent-standard\/adapters\/codex-cli\.md/);
     await writeFile(join(root, 'AGENTS.md'), 'fixture rule');
     assert.equal(digest(await evaluateHook(promptEvent, root)), digest(start));
     await writeFile(join(root, '.agent-standard/project-policy.md'), 'fixture optional local policy');
@@ -111,6 +113,8 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(canonical.hookSpecificOutput.additionalContext, /skills\/core\/oits-developing\/SKILL.md \(present\)/);
     assert.match(canonical.hookSpecificOutput.additionalContext, /registry\/methods.json \(not verified\)/);
     assert.match(canonical.hookSpecificOutput.additionalContext, /not native repository Skill discovery/);
+    assert.match(canonical.hookSpecificOutput.additionalContext, /docs\/adapters\/codex-cli\.md/);
+    assert.match((await evaluateHook(promptEvent, root)).hookSpecificOutput.additionalContext, /docs\/adapters\/codex-cli\.md/);
     profile.repository = 'Example/Fixture';
     await save();
     await rm(join(root, '.agents'), { recursive: true });
@@ -130,6 +134,10 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.doesNotMatch(cue.hookSpecificOutput.additionalContext, /PRIVATE_FIXTURE_MARKER/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Historical Next or persistent Goal is not permission/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Do not auto-start or resume goals/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /stop revoked or blocked actions/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /no duplicate approval/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Verify the selected branch and current authority/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /\.agent-standard\/adapters\/codex-cli\.md/);
     for (const cwd of [join(root, '.agent-standard'), join(root, 'missing'), undefined]) {
       const mismatch = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd, prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
       assert.match(mismatch.hookSpecificOutput.additionalContext, /not the verified configured checkout root/);
@@ -175,6 +183,7 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     git('switch', '-c', 'Other'); blocked(await evaluateHook(event(allowed), root));
     const wrongBranch = await evaluateHook({ cwd: root, hook_event_name: 'SessionStart', source: 'resume' }, root);
     assert.match(wrongBranch.hookSpecificOutput.additionalContext, /not eligible for guarded edits/);
-    assert.doesNotMatch(wrongBranch.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    assert.doesNotMatch(wrongBranch.hookSpecificOutput.additionalContext, /first unfinished authorized unit/);
+    assert.match(wrongBranch.hookSpecificOutput.additionalContext, /Compare prior HEAD/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
