@@ -105,70 +105,33 @@ Shell wrappers, aliases, compound commands, executable scripts, alternate tool p
 
 ### Workflow adherence at the point of decision
 
-The UserPromptSubmit hook compares the actual event cwd with the configured checkout root using realpath, then validates the bounded current root authority in compatible modes, without invoking Git, reading history or inspecting the prompt. It supplies one short execution cue only at the configured root with readable, valid root authority and no root override in a compatible permission mode. Missing or mismatched directories, unresolved root authority and plan/unrestricted modes produce a narrow reconciliation/read-only cue rather than an execution reminder; they do not block ordinary conversation or change permissions. Directory equality is not proof of the correct branch, Work topic, or authorization; the existing action checks and current user intent still apply. It does not parse, store, repeat or classify prompts, grant permission, run commands against the repository, or start a new planning phase. Retain the existing acceptance contract and read the actual owners:
+UserPromptSubmit checks the actual event cwd against the configured root (realpath) and validates current root authority in compatible modes, without invoking Git, scanning history or inspecting the prompt. Only a matching root with valid readable authority, no root override and compatible permission mode gets the execution cue. Missing/mismatched cwd, unresolved authority, plan or unrestricted modes receive a narrow reconciliation/read-only cue. This does not block conversation, grant permissions, prove the branch/Work topic or authorize action. Reconcile those before the affected action.
 
-| Decision | Existing owner and observable action |
-| --- | --- |
-| Before a material edit | SOP Understand and engineering First-pass code fit: trace the actual owner, contract and affected consumers; read applicable nested rules and domain Skill. |
-| Ambiguous implementation or architecture choice | Routing readiness and engineering targeted challenge: inspect relevant source, compare a viable alternative, ask only a material unresolved question. Remain read-only for unresolved effects. |
-| Known bounded fix | Use the existing owner and minimal complete fix. No extra plan, forced Skill, new abstraction or repository-wide scan. |
-| After an edit | SOP Verify: inspect actual staged/unstaged changes against the original scope, UI/architecture and callers; preserve unrelated user changes. |
-| Close or continue | Reconcile acceptance and evidence; resume the first unfinished authorized unit. No invented tasks, repeat approval loops or self-declared runtime PASS. |
+Use the current core INDEX to resolve the applicable owners, not a second workflow:
 
-Use the SOP's Progress after readiness, context owner's Anti-loop, and user-facing communication owner's Material work reports at the point of action:
+- SOP Understand and routing readiness: pin the active goal, acceptance and authority; read the actual owner, contract, consumers, applicable nested rules and required domain Skill. For material uncertainty, inspect deciding evidence and ask only a consequential unresolved question.
+- SOP Progress after readiness and context Anti-loop: execute the first unfinished authorized unit; reuse settled context, stop repeated strategies without new evidence and reconcile unknown effects before retries. A plan or progress report is not completion; a verified no-op may be.
+- SOP Verify/Close and user-facing communication: verify the actual affected state, preserve unrelated changes, report only new useful progress and the final result/proof/limits. Do not request held localtest or reopen settled approvals.
 
-- **Context:** resolve the active topic from current user intent, accepted decisions and actual source. Do not treat the latest commit, memory, old Next, or a previous report as renewed scope or authority. If context is sufficient, do not repeat startup or history discovery; recheck only changed facts. If material context is missing, recover it before the affected action.
-- **Action:** once the goal, acceptance, authority and prerequisites are settled, use the next available action to complete the first unfinished unit. For an authorized edit, an actual edit and matching verification are progress; for read-only work, a decisive source observation or requested analysis is progress. A plan, task-list update or promise is not completion. Do not split settled work into approval turns, request localtest during source work, or stop at a progress report while feasible authorized work remains.
-- **Anti-loop:** before repeating a read, review, command or correction, identify the missing fact, changed input or new discriminating evidence. Reuse valid results and stop a correction strategy under the existing retry ceiling. After an unknown effect, reconcile actual state before any retry. Do not force edits merely to show activity; a verified no-op is valid.
-- **Communication:** progress updates should contain a new observed result, decision-changing finding, real blocker or required host status. Keep them brief; no repeated roadmap, status table, recap or generic promise. Respect required host updates and direct user status questions. End with one self-contained result, evidence, material limits and the justified SOP decision. Do not restate every intermediate update.
-
-These are semantic obligations, not deterministic security checks. Use the existing SOP, not a second workflow. A prior report or historical Next is not permission. For material uncertainty use read-only host permissions until authorized scope is settled; do not require a new plan approval for a known authorized fix. No prompt classifier, progress counter, transcript inspection or Stop retry hook is added.
+These are advisory semantic obligations, not deterministic security checks. Use read-only host permissions for unresolved material authority. No prompt classifier, progress counter, transcript inspection, new planning phase or Stop retry hook.
 
 ### Knowledge application and engineering judgment
 
-Use the existing routing contract and engineering First-pass code fit / Minimal Complete Solution. Do not add an architecture template, mandatory plan, review agent or parallel method. For a material decision, tie the relevant rule or reference to a concrete contract or source observation, the actual decision (including a rejected alternative when material) and an observable acceptance/preservation check. Keep this witness in the existing reasoning/work record and report only decisive evidence; no separate log. A file read, Skill mention, or attractive explanation is not proof of application.
+Apply core routing and engineering First-pass code fit / Minimal Complete Solution, with at most one applicable conditional method. For a material decision, retain the link between relevant guidance, observed contract, chosen action (and rejected alternative when material) and acceptance/preservation check in the existing work record; no separate log. File reads, Skill mentions and guard denials alone do not prove successful application.
 
-| Situation | Expected application |
-| --- | --- |
-| Existing implementation has a defect | Trace first failing owner, actual input/output and relevant consumers. Prefer correcting that owner to masking its symptom in another component. |
-| Domain decision with sufficient local procedure | Apply the local Skill and its real target contracts. No automatic shared Skill activation. |
-| Resource-sensitive engine or API work with a material gap | Read only the applicable Developing reference (efficient engineering or API reference); compare reuse/simplification and viable alternatives against actual workload, compatibility and cost. |
-| Minecraft or UI-specific uncertainty | Use the relevant existing reference only if local guidance is insufficient; preserve existing product/target constraints. |
-| Complex unresolved cause or competing solutions | Select Evidence-led Analysis or Adaptive Optimization according to the existing registry; do not stack methods. Challenge the strongest relevant failure/preservation case. |
-| Known bounded correction | Read the affected source and required local rules; no universal Skill, extra research, benchmark or speculative refactor. |
-
-When checking the solution, reconcile actual diff and affected consumers with the original acceptance. If the first solution fails, inspect the first mismatching owner and new deciding evidence; do not repeat a failed strategy, weaken assertions, or add layers to hide a defect. Use the existing two-attempt ceiling and STOP rule. Do not convert a held runtime check into invented evidence. Evaluate both the result and the procedure; a correct abstention is a success, while a guard denial alone is not task completion.
+Use the required local domain procedure first. When it is insufficient, load only the applicable Developing (efficient engineering, API, Minecraft) or Design reference; do not load a Skill for a settled bounded correction. For unresolved cause or competing solutions, follow the engineering method triggers and targeted challenge. Verify the first responsible owner and affected consumers against the original acceptance; follow the core diagnosis retry ceiling, evidence and STOP rules.
 
 ### Adaptive reasoning — decision depth, not more procedure
 
-Keep the operator-selected model and reasoning effort. Codex exposes model-dependent effort through the model picker (CLI /model), and model_reasoning_effort in configuration. The effective configuration, not the requested setting alone, is the evidence of the selected effort. Model reasoning effort, model_reasoning_summary and model_verbosity are separate controls with different support and meanings; verbosity or a visible reasoning summary is not a measure of reasoning quality. Do not infer hidden effort from output length or claim identical capabilities across ChatGPT and Codex. See the model and configuration references below.
+Keep the operator-selected model and reasoning effort (CLI /model or model_reasoning_effort in configuration); observe the effective setting, not only the requested one. model_reasoning_summary and model_verbosity are separate model-dependent controls, not measures of reasoning quality. Do not infer hidden effort from output length or claim identical host capabilities.
 
-Apply the existing SOP proportionately within the selected effort. These are decision conditions, not new work categories, fixed token budgets or mandatory passes:
+Follow the SOP's Bounded reasoning and engineering method triggers: direct action for settled bounded work; contract/consumer checks for material changes; deciding evidence for unresolved causes or alternatives. Small high-consequence changes still require applicable safety and preservation checks. Stop when evidence cannot change the decision; no extra workflow, reasoning transcript or fixed budget. Reasoning depth does not expand scope or proof.
 
-| Decision condition | Minimum useful reasoning |
-| --- | --- |
-| Direct question or known bounded fix | Resolve the actual source/answer and necessary checks; act directly without a new plan, full audit or model switch. |
-| Clear material change | Use the existing Minimal Complete Solution and first-pass code fit; inspect the contract, consumers and relevant preservation checks. |
-| Unresolved causal or architectural decision | Select the applicable existing conditional method; compare plausible alternatives and seek the smallest deciding observation. |
-| High-consequence but apparently small change | Review material permission, data, compatibility or security effects regardless of diff size or requested brevity. |
-| No deciding evidence remains | State the concrete uncertainty or blocker; stop the failed strategy and finish independent permitted work. Do not spend more reasoning on repeated speculation. |
-
-Use more analysis only when uncertainty, interacting dependencies, failure consequences or a genuine alternative can change the outcome. For routine work, use deterministic checks and existing valid evidence; do not skip a mandatory check to appear fast. Deeper reasoning does not authorize extra output, scope, tests, tools or publication. Keep reports result-first and delta-only under the communication owner. No reasoning transcript, mandatory reasoning explanation, extra task decomposition or model-effort classifier.
-
-If the actual selected model/effort demonstrably cannot resolve a material decision with available evidence, identify the limitation and recommend a supported setting only if it could change the result. Do not automatically change the model, effort, profile, developer instructions, config.toml, session or provider. If the operator explicitly chooses another supported effort, preserve current authority, context and acceptance; reconcile the effective setting before interpreting later observations. Ultra may use subagents: it is a separate intervention, not a routine reasoning upgrade or permission to delegate. Keep existing ownership and delegation restrictions; no automatic activation. Additional effort cannot resolve missing authorization or unavailable required proof.
+Recommend a supported effort only when a demonstrated model/effort limitation could change a material decision. Do not automatically change model, effort, profile, developer instructions, config.toml, session or provider. After an explicit operator change, reconcile effective settings and preserve authority, context and acceptance. Ultra may use subagents; treat it as a separate intervention, not permission to delegate. More effort cannot resolve missing authority or unavailable required proof.
 
 ### Execution efficiency — use the shortest safe path
 
-Apply the existing tool-contracts-and-reliability and selective context owners; adapt the official Codex prompting guide's tool-selection and batching patterns to the actual available tools, local restrictions and task. Do not import its model-specific tool names or assume all clients expose the same interface.
-
-| Need | Preferred action |
-| --- | --- |
-| Locate a known owner or symbol | Read the exact current owner; use scoped file/text search (for example rg when available) only for missing paths, references or affected consumers. |
-| Obtain independent required evidence | Batch bounded read-only calls using the host's supported parallel tools when useful; sequence dependent reads and all conflicting or state-changing effects. Do not create scripts or subagents just to batch reads. |
-| Tool response is long or truncated | Select relevant ranges/fields while retaining target, errors and uncertainty; expand only the missing semantic unit. Do not lower output limits globally or treat partial discovery as complete. |
-| Implement a settled change | Prefer the existing dedicated edit tool and one coherent patch within authorized scope; preserve current action gates. A denial is not a reason to switch to shell or MCP writes. |
-| Tool failure or unknown outcome | Use the existing failure classes and actual state reconciliation; retry only the unresolved eligible unit when new evidence warrants it. |
-| Required work is complete | Verify affected contracts and stop; no routine extra plan, review, full-repo scan or test cycle. |
+Use core tool-contracts-and-reliability and selective context: scoped direct reads (rg if available), bounded parallel independent reads, sequenced dependent/state-changing actions, filtered results that retain material errors and uncertainties, and the dedicated edit tool for a coherent authorized patch. Reconcile unknown effects before retries; never switch channels around a denial. Adapt the official Codex prompting guide only to supported tools and local restrictions. Verify affected contracts and STOP; no routine extra review or scan.
 
 **Computer Use is a last resort, not a default tool.** Prefer direct file/edit tools for source, CLI for supported commands, and authorized API/MCP/connector or structured browser/data tools for service operations or research. Use the simplest available route that meets the same acceptance and permission requirements; do not launch GUI automation, screenshots, mouse/keyboard or browser interaction just to accomplish an ordinary source read, edit, Git operation or data retrieval. Use existing project-owned native/visual tools when they provide sufficient evidence. A GUI-only bug, real interaction or visual observation may legitimately require Computer Use; source inspection cannot replace required live evidence. Before using it, establish the exact missing evidence/action, target application and scope; ask for permission to take over the desktop unless already specifically authorized. Do not open unrelated windows, switch apps, use clipboard or foreground input unnecessarily, or replace Computer Use with equivalent unsolicited OS automation. Stop GUI use when the required observation/action is complete or the user interrupts. Denied access, missing permissions and held tests are not reasons to switch channels. No automatic installation, permission grant, or global setting change.
 
@@ -178,19 +141,9 @@ The guard reuses the local project-policy bytes returned by the existing validat
 
 ### Self-correction and completion discipline
 
-Use SOP Verify and Close, engineering Evidence-led diagnosis, and the evidence owner's two-axis acceptance. Before reporting completion of a material edit, inspect the actual affected state instead of reviewing the plan or the last patch alone. Use current Git status, git diff and git diff --cached; inspect relevant untracked files directly and compare with the original worktree observation. These are read-only discovery and source review, not executed tests. Do not assume all uncommitted changes belong to the current agent. Include affected contracts, consumers, failure paths and preservation checks where material. Derive the expected result from the user request and authoritative contract, not the implementation's own assertions.
+Use SOP Verify/Close, engineering Evidence-led diagnosis and the evidence owner's two-axis acceptance. For material local edits, inspect current git status, git diff and git diff --cached plus relevant untracked files; compare with the original worktree observation, not only the last patch. These are read-only source checks, not executed tests. Preserve unrelated user changes and check affected contracts, consumers, failure paths and UI/architecture as applicable.
 
-Resolve each material finding inside the existing acceptance contract:
-
-| Finding | Action |
-| --- | --- |
-| Required result or affected consumer remains incorrect | Correct the first responsible owner within current authorization and recheck affected evidence. |
-| An attempted correction fails | Compare expected and observed; inspect the first mismatching owner and obtain discriminating evidence before another attempt. Stop the same strategy after two attempts without new evidence, or sooner for a proven blocker. |
-| Existing unrelated user change or optional polish | Preserve it; do not auto-fix, revert or expand scope. |
-| Required verification unavailable or held | Complete feasible authorized source work; report the missing proof and BLOCKED if runtime acceptance is part of the requested result. |
-| Accepted result and applicable standards satisfied | STOP; do not create another task or mandatory review cycle. |
-
-A successful patch, clean diff, green formatter, or reviewer finding count is not the acceptance oracle. Review Specification and Standards separately, preserve material requirements and use only authorized, revision-matched evidence. A review-only request remains read-only; findings are not authority to repair. Complete feasible required work rather than stop at a plan or ask for approval already granted.
+Correct only the first responsible in-scope owner when authorized; recheck affected evidence. Stop the same strategy after two attempts without new deciding evidence, or sooner for a proven blocker. A successful patch, clean diff, green formatter or reviewer count is not acceptance. Complete feasible authorized source work; report held proof accurately and BLOCKED when required runtime acceptance remains unmet. A review-only request grants no repair authority. STOP at accepted completion; no extra mandatory review or approval cycle.
 
 ### Optional native review for material residual risk
 
