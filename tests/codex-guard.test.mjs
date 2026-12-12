@@ -108,6 +108,8 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.doesNotMatch(start.hookSpecificOutput.additionalContext, /"protectedPaths"/);
     const cue = await evaluateHook({ hook_event_name: 'UserPromptSubmit', cwd: root, permission_mode: 'default', prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
     assert.equal(cue.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+    assert.match(cue.hookSpecificOutput.additionalContext, /latest received corrections before the next affected action/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /interruption is not rollback/);
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
     assert.match(cue.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Report new results or real blockers, not repeated plans/);

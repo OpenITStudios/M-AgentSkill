@@ -58,6 +58,25 @@ For same-root user turns, read the current required root files and validate the 
 
 After compaction, resume or changed instructions: recover the latest user correction, active hold, non-goals, unresolved unit and proof ceiling from current conversation or the existing checkpoint; distinguish accepted decisions from suggestions. Reread lost applicable source or changed rules even when a prior hash matches; keep unaffected verified facts. If a changed global/nested instruction, fallback or stale native chain conflicts with current authority, keep affected actions read-only until reconciled. Use a fresh session only when necessary to rebuild the effective native instruction chain; preserve the existing work checkpoint and reconcile actual source. No automatic session restart, transcript reading or new store.
 
+### Correction handling — steer, queue or interrupt
+
+Use the existing context and permission owners; native delivery controls do not grant authority. Distinguish the user's current correction from a later independent task, a status question, or cancellation.
+
+| User intent | Native control and agent response |
+| --- | --- |
+| Change an active approach or constraint | Steer the current turn when supported. Once received, invalidate only affected decisions and pending actions; preserve confirmed requirements and recheck affected source before the next side effect. |
+| Add an independent task for later | Queue only if the user wants it deferred. Recheck its actual authority and context when it becomes active; do not let a queued message revive superseded work. |
+| Revoke permission, stop or pause an unsafe approach | Use the host interruption/stop control rather than rely on a queued message. For an active Goal also reconcile its pause/clear state. Stop affected actions as soon as revocation is received; do not automatically resume. |
+| Ask for status or explanation | Answer the actual question with observed results and limits, not a new plan. A status question alone neither grants nor revokes authority. If the user narrows scope to read-only, honor that change. |
+
+For supported IDE versions, the documented editor setting chatgpt.followUpQueueMode defaults to queue; steer changes the active run instead. Ctrl+Shift+Enter (Cmd+Shift+Enter on macOS) inverts that behavior for one message. Prefer the one-message steer control for a correction; consider a persistent steer preference only at the operator's explicit choice, not by changing settings here. Check actual installed version and client behavior. Supported CLI/desktop clients also provide native steering and interruption; use their actual controls rather than assume identical keyboard shortcuts.
+
+In an existing App Server integration, turn/steer must target the active thread and expectedTurnId; a successful acknowledgment accepts the input, not proof that the next action obeyed it. It cannot override cwd, model or sandbox policy for an in-flight turn. Use turn/interrupt for cancellation and observe the matching interrupted terminal state. If delivery fails, is queued, or becomes ambiguous, reconcile the actual turn and accepted input before retrying; do not duplicate it or redirect it to another thread. This is a host contract reference, not an instruction to implement or install an App Server client.
+
+**After a correction is received:** stop dispatching superseded or revoked effects before further material action. Compare the new instruction with the existing acceptance contract, preserve unaffected decisions, and reconcile any dispatched operation using actual state, receipts and the current worktree. Interrupting a turn does not roll back completed writes or external effects. Inspect any still-running commands, pending approvals or delegated work relevant to the change; do not assume everything has stopped or been undone. Cancel only affected pending work through supported authorized controls; do not automatically reset, revert, kill unrelated processes, or apply a speculative compensating change. If the effect remains unknown, continue only independent safe work. Record the material correction in the existing checkpoint/commit when authorized, not in a new log. Once the corrected task is ready, execute it directly; no repeated plan or duplicate approval.
+
+The existing per-turn cue is advisory and does not parse prompts or intercept every mid-turn delivery. Do not infer that UserPromptSubmit runs on every steering path, that it cancels already-dispatched tools, or that an Interrupt hook can enforce rollback or restart. Native controls and actual tool receipts remain necessary. No new interrupt hook, prompt classifier, cancellation service or automatic configuration change.
+
 ### Native Goal management — conditional, not a second workflow
 
 Codex Goal mode maintains a durable objective on the current thread and can continue across turns within host limits. It does not establish user intent, grant new permissions, guarantee correct completion, or replace the SOP's acceptance and STOP decisions. See the official Goal documentation below; check actual host support and feature state. If unavailable or disabled, use the normal same-turn SOP and existing checkpoint. Do not install, upgrade, enable features, or set/resume a persistent Goal automatically.
@@ -171,6 +190,9 @@ Use the shared workflow and target repository profile. Run checks only when perm
 ## Official documentation (instruction discovery and hooks reviewed 2026-12-12)
 
 - Native hook lifecycle, coverage and trust: https://learn.chatgpt.com/docs/hooks
+- Native IDE queue/steer settings: https://learn.chatgpt.com/docs/ide/settings
+- Running work and Goal steering: https://learn.chatgpt.com/docs/long-running-work
+- Existing App Server steering/interruption contract: https://learn.chatgpt.com/docs/app-server
 - Native Goal lifecycle, continuation and limitations: https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex
 - Current Goal usage and CLI controls: https://learn.chatgpt.com/docs/use-cases/follow-goals and https://learn.chatgpt.com/docs/developer-commands?surface=cli
 - Local memories and separate stores: https://learn.chatgpt.com/docs/customization/memories
