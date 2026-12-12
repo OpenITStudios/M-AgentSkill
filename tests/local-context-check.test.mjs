@@ -35,6 +35,8 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     assert.equal(current.liveRemoteFreshness, 'NOT_CHECKED');
     assert.equal(current.remoteEvidence, 'CALLER_SUPPLIED_SHA_NOT_AUTHENTICATED');
     assert.equal(current.semanticReview, 'NOT_PERFORMED');
+    assert.equal(current.contextReadiness, 'NOT_EVALUATED');
+    assert.equal(current.authorization, 'NOT_EVALUATED');
     assert.equal(current.inventory.state, 'COMPLETE_COMMIT_AND_NET_PATH_METADATA');
     assert.equal(current.inventory.commits.length, 33);
     assert.ok(current.inventory.commits.includes(first));
@@ -45,7 +47,9 @@ test('local context metadata distinguishes stale, divergent, dirty and incomplet
     assert.deepEqual(current.inventory.historicalOnlyPaths, ['temporary.txt']);
     assert.deepEqual(check(latest, latest).inventory.historicalPaths, []);
     assert.equal(current.inventory.historicalPathAndSemanticReview, 'REQUIRED_NOT_PERFORMED');
-    assert.equal(check(latest).inventory.state, 'NOT_REQUESTED');
+    const withoutBaseline = check(latest);
+    assert.equal(withoutBaseline.inventory.state, 'NOT_REQUESTED');
+    assert.equal(withoutBaseline.contextReadiness, 'NOT_EVALUATED');
     assert.ok(check(latest, base, 'Other').blockers.includes('WRONG_OR_DETACHED_BRANCH'));
     assert.equal(check(base).relation, 'AHEAD');
     assert.equal(check('f'.repeat(40), base).relation, 'DIFFERENT_REMOTE_OBJECT_UNAVAILABLE');

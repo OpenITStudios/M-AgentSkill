@@ -149,6 +149,7 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     assert.match(start.hookSpecificOutput.additionalContext, guiRule);
     assert.match(cue.hookSpecificOutput.additionalContext, /latest received corrections before the next affected action/);
     assert.match(cue.hookSpecificOutput.additionalContext, /verify the live selected remote ref, local HEAD\/worktree and full relevant change coverage/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Matched metadata does not establish context readiness/);
     assert.match(cue.hookSpecificOutput.additionalContext, /interruption is not rollback/);
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
     assert.match(cue.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);

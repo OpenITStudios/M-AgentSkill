@@ -86,6 +86,7 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
     expectedBranch: branch, suppliedRemoteHead: remoteHead, baseline: baseline ?? null,
     remoteEvidence: 'CALLER_SUPPLIED_SHA_NOT_AUTHENTICATED',
     liveRemoteFreshness: 'NOT_CHECKED', semanticReview: 'NOT_PERFORMED',
+    contextReadiness: 'NOT_EVALUATED',
     authorization: 'NOT_EVALUATED', localHead: null, localBranch: null,
     relation: 'UNKNOWN', worktree: 'UNKNOWN', operations: [], blockers: [],
     inventory: { state: baseline === undefined ? 'NOT_REQUESTED' : 'INCOMPLETE' }
@@ -167,7 +168,7 @@ export function inspectLocalContext({ root, branch, remoteHead, baseline }) {
     if (baseline !== undefined) result.inventory = { state: 'INCOMPLETE', reason: 'OBSERVATION_FAILED' };
   }
   result.state = result.blockers.length ? 'RECONCILIATION_REQUIRED' : 'MATCHED_CLEAN_METADATA';
-  result.limit = 'Point-in-time local metadata only; CLEAN means Git-reported status, not exact working-tree byte parity. Verify remote origin/ref freshness, current overlays, rules, semantic review and actual permission separately. No test or host compliance proof.';
+  result.limit = 'Point-in-time local metadata only; CLEAN means Git-reported status, not exact working-tree byte parity. Verify remote origin/ref freshness, current overlays, workstream and acceptance, rules, semantic review and actual permission separately. No test or host compliance proof.';
   return result;
 }
 

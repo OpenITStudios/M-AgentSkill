@@ -46,6 +46,20 @@ When the reviewed canonical local context checker is available and permitted, us
 
 Retain the observed remote/ref/SHA, local HEAD and relevant worktree state, comparison/coverage and material limits in the existing acceptance/checkpoint when needed. No extra state store, routine network refresh, automatic host restart, test transition or synchronization authority is created.
 
+## Context readiness — decide before the affected action
+
+Use the existing SOP acceptance contract and the routing owner's readiness decision, not a new stage, score, approval form or status store. On a continuation or external-work review that requires recovery, establish the following decision-critical evidence for the requested action:
+
+| Evidence | Sufficient when |
+| --- | --- |
+| Target and freshness | Actual repository/ref, selected source revision, required live remote observation and relevant local overlays are reconciled. A deliberately local-only or historical task keeps its explicit scope. |
+| Goal and decisions | The requested Work topic, expected result, accepted requirements/non-goals, latest corrections and first unfinished unit are grounded in actual user intent and verified current owners; unknowns that can change the action are resolved. |
+| Prior-work coverage | Relevant baseline/end, complete required change inventory, superseded decisions, actual source and affected consumers have been reviewed. A complete inventory or a matching SHA alone is not semantic coverage. An omitted baseline is not a reviewed empty interval. |
+| Effective guidance | Current applicable root, profile, local/nested rules and required Skill/reference contents are available and reconciled, including changed instructions and host-loading limitations. |
+| Action and proof | Current scope, real tool access, allowed effects, holds and required acceptance evidence are known. Apply the permission owner to the actual side effect; deferred tests are not PASS. |
+
+If all applicable evidence is sufficient, reuse the existing `PROCEED_DIRECTLY` decision for the authorized unit; otherwise recover missing source/decisions with `RESEARCH_MORE` while feasible, use `DISCUSS_FIRST` only for a material user decision that cannot be recovered, or `BLOCKED` for an unavailable required prerequisite. Finish independent permitted work. A matched metadata result or a successful checker exit never establishes context readiness or mutation authority; the checker reports `contextReadiness: NOT_EVALUATED`. Do not claim the affected scope is ready while a material prerequisite remains unknown. Conversely, do not require an unrelated full-repository review, clean worktree after authorized overlays are reconciled, repeated approval, or held native tests for a source-only task. Reuse verified evidence until an affected fact changes; do not restart recovery every turn.
+
 ## Safe compaction checkpoint
 
 Keep one compact record for work spanning units or interruptions:

@@ -19,7 +19,7 @@
 - Last verified reviewed baseline / relevant Work IDs and accepted decisions: `<SHA or explicit unknown; owner/source references>`
 - Current handoff end SHA and exact remote branch: `<ref and SHA>`
 - On receipt, observe the actual live remote head and local HEAD/worktree; the handoff SHA may have been superseded. Follow the core cross-surface freshness and complete scoped change review before relying on prior context. Preserve local-only work and holds; synchronize only under current explicit authority.
-- Review the full relevant interval and current affected contracts/consumers; record coverage and remaining unknowns. A handoff summary is not proof of complete review or local synchronization.
+- Review the full relevant interval and current affected contracts/consumers; record coverage and remaining unknowns. Apply the core context-readiness criteria using the existing SOP/routing decision before affected continuation. A handoff summary, matching metadata or a successful checker exit is not proof of complete review, local synchronization or action authority.
 
 ## Local validation plan — deferred
 

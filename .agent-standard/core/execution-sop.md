@@ -32,7 +32,7 @@ Recover the **same topic** and first unfinished authorized unit using `commit-co
 
 ### Current authority
 
-Apply root startup: actual repo/ref/HEAD, applicable rules, profile, local/nested policy, scope and holds. Reuse verified current facts; no extra form.
+Apply root startup: actual repo/ref/HEAD, applicable rules, profile, local/nested policy, scope and holds. For continuation or external-work review requiring recovery, establish context readiness in `context-and-session-continuity.md` and use the existing routing decision before the affected action. Reuse verified current facts; no extra form.
 
 ### Determine authorized effects
 
