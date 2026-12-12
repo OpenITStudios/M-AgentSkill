@@ -16,7 +16,7 @@ All tiers use a clear conventional subject: `type(scope): actual outcome`, a spe
 
 ## Execution evidence and historical metadata
 
-Use the same commit format for all work. Where execution context affects a claim, include the observed executor and target in `Proof`. Existing `Surface` metadata remains readable.
+Use the same commit format for all work. Where execution context affects a claim, include the observed executor and target in `Proof`. Existing `Surface` metadata remains readable. Prefer placing optional `Surface` before `Goal`; the checker also accepts its observed historical placement immediately after `State`. An optional `Hold` after `Decision` (when present) and before `Unresolved`/`Next` records a material restriction without repeating it in other fields. Neither optional field replaces the required tier fields. A historical hold is evidence to reconcile against current authority, not an instruction to lift or extend it.
 
 ```text
 fix(texture): cover all Cube face orientations

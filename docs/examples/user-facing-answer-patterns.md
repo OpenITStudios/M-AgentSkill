@@ -187,4 +187,10 @@ The unresolved interaction decision blocks only the affected implementation; com
 
 **Avoid:** "Next step — STOP (audit complete)" followed by a direct instruction to fix the same defect. STOP has no actionable next step. PROPOSED does not grant write permission.
 
+## J. Multi-sector progress — coverage is not acceptance
+
+**User asks:** "How much of this improvement is finished?"
+
+If 9 of 11 selected sectors have source corrections and no host tests have run, report that exact coverage: "Nine of the eleven selected sectors have reviewed source changes. Host effectiveness has not been measured; two sectors remain under review." Do not say "82% of agent quality is complete." If the improvement scope is open-ended, give the completed findings and known gaps instead of a percentage.
+
 **Non-goal:** These patterns do not add a mandatory reply template, colored cards, a new response-rendering engine, extra agents, or a Next step heading for every answer. A simple factual question still receives a direct sentence.

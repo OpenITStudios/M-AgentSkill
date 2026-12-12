@@ -75,6 +75,29 @@ test('material commits accept optional Surface and preserve unrecorded identity'
   assert.equal(assessCommitMessage(legacy).surfaceStatus,'UNRECORDED');
 });
 
+test('observed historical Surface and Hold layout preserves strict required fields', () => {
+  const body=[
+    'fix(context): reconcile external work before continuation','',
+    'Goal: Preserve the selected workstream and current source.',
+    'Work: cross-surface-context — recover prior decisions.',
+    'State: DONE; SOURCE_INTEGRATION.',
+    'Surface: CHATGPT_GITHUB',
+    'Proof: SOURCE_REVIEWED; TEST_AUTHORED_NOT_RUN.',
+    'Decision: Retain the accepted source scope.',
+    'Hold: PC-local validation remains deferred.',
+    'Unresolved: Actual host behavior not verified.',
+    'Next: STOP'
+  ].join('\n');
+  assert.deepEqual(assessCommitMessage(body,{tier:'critical'}).errors,[]);
+  assert.equal(assessCommitMessage(body).surfaceStatus,'DECLARED_UNVERIFIED');
+  assert.deepEqual(assessCommitMessage(body.replace('Hold: PC-local validation remains deferred.\n',''),{tier:'critical'}).errors,[]);
+  assert.match(assessCommitMessage(body.replace('Unresolved: Actual host behavior not verified.\n',''),{tier:'critical'}).errors.join(' '),/Missing continuity field: Unresolved/);
+  assert.match(assessCommitMessage(body.replace('Proof: SOURCE_REVIEWED; TEST_AUTHORED_NOT_RUN.\n',''),{tier:'critical'}).errors.join(' '),/Missing continuity field: Proof/);
+  assert.match(assessCommitMessage(body.replace('Surface: CHATGPT_GITHUB\n','').replace('Next: STOP','Surface: CHATGPT_GITHUB\nNext: STOP')).errors.join(' '),/Fields are out of order: Surface/);
+  assert.match(assessCommitMessage(body.replace('Next: STOP','Hold: Duplicate.\nNext: STOP')).errors.join(' '),/Duplicate commit field: Hold/);
+  assert.match(assessCommitMessage(body.replace('Hold: PC-local validation remains deferred.','Hold:')).errors.join(' '),/Commit field is empty: Hold/);
+});
+
 test('Surface accepts any host label without treating it as proof', () => {
   const source=[
     'fix(context): identify a verified PC-local agent','',

@@ -23,7 +23,7 @@ Proof: SOURCE_REVIEWED; TEST_AUTHORED_NOT_RUN.
 Next: Review texture callers on the selected branch.
 ```
 
-Add `Decision` and `Unresolved` when material, between Proof and Next. Major interface or policy changes use CRITICAL.
+Add `Decision` and `Unresolved` when material, between Proof and Next. Major interface or policy changes use CRITICAL. Optional `Surface` can also appear immediately after `State` for historical compatibility; optional `Hold` appears after `Decision` (if present) and before `Unresolved`/`Next`. Neither is a substitute for required fields or actual current authority.
 
 ## CRITICAL — architecture and permissions
 

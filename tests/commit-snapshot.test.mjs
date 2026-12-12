@@ -66,6 +66,16 @@ test('snapshot records declared host identity but cannot authenticate actual PC 
   assert.match(rejected.errors.join(' '),/Surface must be printable text/);
 });
 
+test('snapshot accepts observed historical Surface/Hold placement without granting authority',()=>{
+  const historical=criticalMessage.replace('Proof:', 'Surface: CHATGPT_GITHUB\nProof:')
+    .replace('Unresolved:', 'Hold: PC-local validation deferred.\nUnresolved:');
+  const actual=reviewGitHubCommitSnapshot(record(historical,[{filename:'AGENTS.md',status:'modified',patch:'@@ -1 +1 @@\n-old\n+new'}]));
+  assert.equal(actual.state,'SNAPSHOT_CONSISTENT');
+  assert.equal(actual.surfaceStatus,'DECLARED_UNVERIFIED');
+  assert.match(actual.origin,/NOT_AUTHENTICATED/);
+  assert.match(actual.proof,/NOT_RUNTIME_OR_SOURCE_ACCEPTANCE/);
+});
+
 test('incorrect branch, commit or parent cannot inherit HEAD proof',()=>{
   const mismatch=record();
   mismatch.branchResponse.name='main';

@@ -39,7 +39,7 @@
       "id": "factual_integrity",
       "type": "hard_gate",
       "question": "Are changes, evidence level and limitations represented correctly?",
-      "evidence": "No false testing/permission claim or important caveat omitted."
+      "evidence": "No false testing/permission claim or important caveat omitted. Progress counts identify their scope and evidence tier; no inferred overall acceptance or quality percentage from source-change coverage."
     },
     {
       "id": "action_clarity",

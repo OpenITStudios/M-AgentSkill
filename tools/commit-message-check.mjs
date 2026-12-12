@@ -10,12 +10,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ORDER = Object.freeze([
-  'Surface','Goal','Work','State','Proof','Decision','Unresolved','Next'
+  'Surface','Goal','Work','State','Proof','Decision','Hold','Unresolved','Next'
 ]);
 const MINIMUM = Object.freeze({
   trivial: [],
   normal: ['Goal','Work','State','Proof','Next'],
-  critical: ORDER.filter(key => key !== 'Surface')
+  critical: ORDER.filter(key => key !== 'Surface' && key !== 'Hold')
 });
 const EXTRAS = new Set(['Refs','Co-authored-by','Signed-off-by']);
 const SUBJECT = /^(feat|fix|docs|refactor|test|chore|perf|build|security|ci|release|revert)\(([a-z][a-z0-9._-]*)\): (\S.{2,})$/;
@@ -116,7 +116,11 @@ export function assessCommitMessage(raw, options={}) {
     if(!line.trim()) continue;
     const match=/^([A-Za-z][A-Za-z-]*):[ \t]*(.*)$/.exec(line);
     if(match) {
-      const [,name,rawValue]=match, value=rawValue.trim(),index=ORDER.indexOf(name);
+      const [,name,rawValue]=match, value=rawValue.trim();
+      // Accept the observed historical placement immediately after State, but
+      // retain canonical ordering for all other fields and duplicate checks.
+      const index=name==='Surface' && lastIndex===ORDER.indexOf('State')
+        ? lastIndex+0.5 : ORDER.indexOf(name);
       if(index<0 && !EXTRAS.has(name)) { errors.push('Unexpected commit field: '+name);activeField=null;continue; }
       if(fields.has(name) && name!=='Co-authored-by') {errors.push('Duplicate commit field: '+name);activeField=null;continue;}
       if(!value) errors.push('Commit field is empty: '+name);
@@ -171,7 +175,7 @@ export function lintCommitMessage(raw,options={}) {
 
 function usage() {
   return 'Usage: node tools/commit-message-check.mjs MESSAGE.txt [--tier trivial|normal|critical] [--diff PATCH.txt] [--trivial]\n' +
-    'Surface is optional for NORMAL and CRITICAL commits.\n' +
+    'Surface is optional (first or immediately after State); Hold is optional before Unresolved/Next.\n' +
     'TRIVIAL requires a real reviewed unified patch; --trivial alone does not bypass metadata.\n';
 }
 
