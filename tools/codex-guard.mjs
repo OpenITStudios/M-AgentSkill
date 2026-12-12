@@ -15,7 +15,7 @@ const context = (hookEventName, additionalContext) => ({ hookSpecificOutput: {
   hookEventName, additionalContext } });
 
 // A small per-turn cue, not a task classifier or a second SOP.
-const turnCue = 'Repository work: keep current topic, goal, acceptance and authority; corrections change only affected dimensions. Resume the first unfinished authorized unit, not newest history. Read applicable rules, first responsible owner, contracts and consumers; apply relevant Skill or abstain. Discussion is read-only. Prefer reuse, challenge material failures, preserve architecture/UI/holds and unrelated edits. Verify Specification and Standards; correct only required defects with evidence. Finish feasible work; held proof is not PASS. STOP at accepted scope. Other questions: answer directly.';
+const turnCue = 'Repository work: recover the current topic, goal, acceptance and authority; corrections affect only named dimensions. Read applicable rules, first responsible owner, contracts and consumers; use relevant Skill or abstain. Once ready, execute the first unfinished authorized unit now, not another plan or approval request. Every next action must advance acceptance or resolve a material gap; repeat checks only when evidence changes. Report new results or real blockers, not repeated plans. Discussion stays read-only. Preserve architecture/UI/holds and unrelated edits; prefer reuse. Verify Specification and Standards; correct required defects with evidence. Finish feasible authorized work; held proof is not PASS. STOP at accepted scope. Other questions: answer directly.';
 
 function git(cwd, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -37,7 +37,7 @@ function worktreeState(root) {
 
 function recoveryCue(source) {
   if (source === 'resume' || source === 'compact' || source === 'fork') {
-    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reuse settled facts. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary.';
+    return 'Resume/fork/compaction: recover the existing Work topic, goal, accepted decisions, unresolved unit and current permission from available conversation/checkpoint. Compare prior HEAD and actual worktree; reconcile changed source and unknown effects. Reuse settled facts and completed checks. If material context is missing, use current status/source first, then branch-scoped history under the recovery policy. Never restart or replay writes solely from a summary. Continue the first unfinished authorized unit, not a recap.';
   }
   return 'New/cleared/unknown session: do not assume the latest commit, branch name, or another session identifies the requested topic. Resolve it from the user request and available current context. For returning work with material gaps, read the existing status/source and recovery policy before any affected edit. Ask one question only if consequential ambiguity remains.';
 }

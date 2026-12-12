@@ -76,7 +76,14 @@ The UserPromptSubmit hook supplies one short, repository-conditional cue on each
 | After an edit | SOP Verify: inspect actual staged/unstaged changes against the original scope, UI/architecture and callers; preserve unrelated user changes. |
 | Close or continue | Reconcile acceptance and evidence; resume the first unfinished authorized unit. No invented tasks, repeat approval loops or self-declared runtime PASS. |
 
-These are semantic obligations, not deterministic security checks. Use the existing SOP, not a second workflow. For material uncertainty use read-only host permissions until authorized scope is settled; do not require a new plan approval for a known authorized fix.
+Use the SOP's Progress after readiness, context owner's Anti-loop, and user-facing communication owner's Material work reports at the point of action:
+
+- **Context:** resolve the active topic from current user intent, accepted decisions and actual source. Do not treat the latest commit, memory, old Next, or a previous report as renewed scope or authority. If context is sufficient, do not repeat startup or history discovery; recheck only changed facts. If material context is missing, recover it before the affected action.
+- **Action:** once the goal, acceptance, authority and prerequisites are settled, use the next available action to complete the first unfinished unit. For an authorized edit, an actual edit and matching verification are progress; for read-only work, a decisive source observation or requested analysis is progress. A plan, task-list update or promise is not completion. Do not split settled work into approval turns, request localtest during source work, or stop at a progress report while feasible authorized work remains.
+- **Anti-loop:** before repeating a read, review, command or correction, identify the missing fact, changed input or new discriminating evidence. Reuse valid results and stop a correction strategy under the existing retry ceiling. After an unknown effect, reconcile actual state before any retry. Do not force edits merely to show activity; a verified no-op is valid.
+- **Communication:** progress updates should contain a new observed result, decision-changing finding, real blocker or required host status. Keep them brief; no repeated roadmap, status table, recap or generic promise. Respect required host updates and direct user status questions. End with one self-contained result, evidence, material limits and the justified SOP decision. Do not restate every intermediate update.
+
+These are semantic obligations, not deterministic security checks. Use the existing SOP, not a second workflow. For material uncertainty use read-only host permissions until authorized scope is settled; do not require a new plan approval for a known authorized fix. No prompt classifier, progress counter, transcript inspection or Stop retry hook is added.
 
 ### Knowledge application and engineering judgment
 

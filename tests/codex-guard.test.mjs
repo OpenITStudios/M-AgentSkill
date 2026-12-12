@@ -81,6 +81,9 @@ test('direct patch guard distinguishes authorized branch/path from denied condit
     const cue = await evaluateHook({ hook_event_name: 'UserPromptSubmit', prompt: 'PRIVATE_FIXTURE_MARKER' }, root);
     assert.equal(cue.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
     assert.match(cue.hookSpecificOutput.additionalContext, /first responsible owner/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /execute the first unfinished authorized unit now/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /Report new results or real blockers, not repeated plans/);
+    assert.match(cue.hookSpecificOutput.additionalContext, /repeat checks only when evidence changes/);
     assert.match(cue.hookSpecificOutput.additionalContext, /Specification and Standards/);
     assert.match(cue.hookSpecificOutput.additionalContext, /held proof is not PASS/);
     assert.match(cue.hookSpecificOutput.additionalContext, /STOP at accepted scope/);
